@@ -41,7 +41,7 @@ impl MaterialId {
         &self.0
     }
 
-    fn validate_str(s: &str) -> Result<()> {
+    pub(crate) fn validate_str(s: &str) -> Result<()> {
         if s.is_empty() {
             return Err(MatrError::InvalidMaterialId {
                 input: s.to_owned(),
@@ -57,7 +57,7 @@ impl MaterialId {
                 reason: "must start with ASCII lowercase letter or digit".to_owned(),
             });
         }
-        for ch in s.chars() {
+        for ch in chars {
             if !(ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' || ch == '-') {
                 return Err(MatrError::InvalidMaterialId {
                     input: s.to_owned(),

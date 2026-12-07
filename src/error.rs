@@ -71,6 +71,10 @@ pub enum MatrError {
         /// Description of the inconsistency.
         reason: String,
     },
+
+    /// Catalog data model, unit, applicability, or pack error.
+    #[error("catalog error: {0}")]
+    Catalog(#[from] crate::catalog::error::CatalogError),
 }
 
 /// Checks that `value` is finite.

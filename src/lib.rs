@@ -39,6 +39,7 @@
 //! ```
 
 pub mod additive;
+pub mod catalog;
 pub mod elastic;
 pub mod error;
 pub mod fluid;
