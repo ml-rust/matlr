@@ -1,6 +1,6 @@
 {
   "manifest": {
-    "pack_id": "org.mlrust.matlr.my-p0",
+    "pack_id": "org.mlrust.matlr.malaysia",
     "schema_version": {
       "major": 1,
       "minor": 0
@@ -26,7 +26,7 @@
     "data_license": "CC0-1.0",
     "dependencies": [],
     "digest": null,
-    "description": "Malaysian P0 engineering material catalog covering MS 146:2014 reinforcing steel and MS EN 206:2016 concrete with Malaysia National Annex jurisdiction metadata."
+    "description": "Malaysian engineering material catalog covering MS 146:2014 reinforcing steel and MS EN 206:2016 concrete with Malaysia National Annex jurisdiction metadata."
   },
   "evidence": {
     "ev_s08_ms146_2014": {

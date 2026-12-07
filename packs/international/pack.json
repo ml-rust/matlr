@@ -1,6 +1,6 @@
 {
   "manifest": {
-    "pack_id": "org.mlrust.matlr.intl-p0",
+    "pack_id": "org.mlrust.matlr.international",
     "schema_version": {
       "major": 1,
       "minor": 0
@@ -26,7 +26,7 @@
     "data_license": "CC0-1.0",
     "dependencies": [],
     "digest": null,
-    "description": "International P0 engineering material catalog covering EN 10025-2, ASTM A36/A36M, EN 206 concrete, ASTM B209/B209M and ASTM B221 aluminium, and ASTM A240/A240M stainless steel."
+    "description": "International engineering material catalog covering EN 10025-2, ASTM A36/A36M, BS EN 206-1 concrete, ASTM B209/B209M and ASTM B221 aluminium, and ASTM A240/A240M stainless steel."
   },
   "evidence": {
     "ev_s01_en10025_2_preview": {
@@ -62,20 +62,20 @@
       "notes": "Public producer catalog structural-steel table reporting S355 yield strength 355 MPa (t <= 16 mm) and 345 MPa (16 mm < t <= 40 mm)."
     },
     "ev_steel_isotropic_nominal": {
-      "source_id": "structural_steel_isotropic_nominal",
+      "source_id": "en1993_1_1_nominal_steel_elastic_constants",
       "standard": {
         "organization": "CEN",
-        "code": "EN 10025-2",
-        "edition": "2019",
-        "clause": null,
+        "code": "EN 1993-1-1",
+        "edition": null,
+        "clause": "3.2.6",
         "role": "Reference"
       },
       "basis": "Nominal",
       "redistribution": "Open",
       "sample_count": null,
       "test_method": null,
-      "citation": "https://cdn.standards.iteh.ai/samples/33983/c2815df48363416499897e1606a64846/SIST-EN-10025-2-2019.pdf#page=11",
-      "notes": "Nominal structural-steel isotropic elastic modulus (210 GPa), Poisson ratio (0.3), and density (7850 kg/m3)."
+      "citation": null,
+      "notes": "EN 1993-1-1 nominal structural steel elastic constants: elastic modulus (210 GPa), Poisson ratio (0.3), and density (7850 kg/m3)."
     },
     "ev_s03_astm_a36_scope": {
       "source_id": "s03_astm_a36_scope",
@@ -217,7 +217,7 @@
       ],
       "required_standards": [
         "EN 10025-2",
-        "EN 206"
+        "BS EN 206-1"
       ],
       "default_unit_system": "SI"
     },

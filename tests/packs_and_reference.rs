@@ -1,4 +1,4 @@
-//! Integration tests loading real P0 catalog packs and checking all standards reference cases.
+//! Integration tests loading real catalog packs and checking all standards reference cases.
 
 #![cfg(feature = "json")]
 
@@ -24,8 +24,8 @@ fn pack_path(relative: &str) -> PathBuf {
 }
 
 fn load_real_packs() -> Result<(CatalogPack, CatalogPack), Box<dyn Error>> {
-    let intl = CatalogPack::load_json_file(pack_path("packs/international-p0/pack.json"))?;
-    let my = CatalogPack::load_json_file(pack_path("packs/malaysia-p0/pack.json"))?;
+    let intl = CatalogPack::load_json_file(pack_path("packs/international/pack.json"))?;
+    let my = CatalogPack::load_json_file(pack_path("packs/malaysia/pack.json"))?;
     intl.validate()?;
     my.validate()?;
     Ok((intl, my))
@@ -55,10 +55,10 @@ fn expect_scalar_si(value: &PropertyValue, expected_si: f64, tol: f64) -> TestRe
 }
 
 #[test]
-fn real_p0_packs_load_validate_digest_and_permutation_determinism() -> TestResult {
+fn real_packs_load_validate_digest_and_permutation_determinism() -> TestResult {
     let (intl, my) = load_real_packs()?;
 
-    assert_eq!(intl.manifest.pack_id, "org.mlrust.matlr.intl-p0");
+    assert_eq!(intl.manifest.pack_id, "org.mlrust.matlr.international");
     assert_eq!(intl.manifest.namespaces, vec!["org.mlrust.matlr.intl"]);
     assert_eq!(intl.manifest.schema_version, CURRENT_SCHEMA_VERSION);
     assert_eq!(
@@ -69,7 +69,7 @@ fn real_p0_packs_load_validate_digest_and_permutation_determinism() -> TestResul
     assert_eq!(intl.manifest.digest, None);
     assert_eq!(intl.records.len(), 27);
 
-    assert_eq!(my.manifest.pack_id, "org.mlrust.matlr.my-p0");
+    assert_eq!(my.manifest.pack_id, "org.mlrust.matlr.malaysia");
     assert_eq!(my.manifest.namespaces, vec!["org.mlrust.matlr.my"]);
     assert_eq!(my.manifest.jurisdictions, vec!["MY"]);
     assert_eq!(my.manifest.locales, vec!["en", "ms-MY"]);
@@ -103,11 +103,11 @@ fn real_p0_packs_load_validate_digest_and_permutation_determinism() -> TestResul
         cat_my_first.search(&CatalogSearchQuery::default())
     );
     assert_eq!(
-        cat_intl_first.pack_digest("org.mlrust.matlr.intl-p0"),
+        cat_intl_first.pack_digest("org.mlrust.matlr.international"),
         Some(intl_digest.as_str())
     );
     assert_eq!(
-        cat_intl_first.pack_digest("org.mlrust.matlr.my-p0"),
+        cat_intl_first.pack_digest("org.mlrust.matlr.malaysia"),
         Some(my_digest.as_str())
     );
 
@@ -707,11 +707,9 @@ fn cantilever_beam_reference_and_project_snapshot_pin_survival() -> TestResult {
 
     let diff = decoded_snapshot.diff(&newer_catalog);
     assert!(diff.has_changes());
-    assert!(
-        diff.pack_diffs
-            .iter()
-            .any(|p| p.pack_id == "org.mlrust.matlr.intl-p0" && p.kind == PackDiffKind::Updated)
-    );
+    assert!(diff.pack_diffs.iter().any(|p| {
+        p.pack_id == "org.mlrust.matlr.international" && p.kind == PackDiffKind::Updated
+    }));
     assert!(diff.property_diffs.iter().any(|p| {
         p.property == QuantityKind::YieldStrength && p.kind == PropertyDiffKind::ValueChanged
     }));
