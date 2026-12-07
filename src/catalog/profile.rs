@@ -7,10 +7,13 @@ use crate::catalog::applicability::QueryContext;
 use crate::catalog::error::{CatalogError, CatalogResult};
 use crate::catalog::evidence::{PropertyValue, ValueBasis};
 use crate::catalog::identity::{LifecycleState, QualifiedId, RecordRevision};
-use crate::catalog::localization::resolve_localized;
-use crate::catalog::pack::CatalogRecord;
+use crate::catalog::localization::{normalize_locale_tag, resolve_localized};
+use crate::catalog::pack::{CatalogPack, CatalogRecord};
 use crate::catalog::quantity::{QuantityKind, UnitSpec};
-use crate::catalog::resolver::{MaterialCatalog, ResolvedProperty};
+use crate::catalog::resolver::{
+    MaterialCatalog, ObservationSource, ResolvedProperty, resolve_observations,
+};
+use crate::catalog::snapshot::{ProjectSnapshot, SNAPSHOT_SCHEMA_VERSION};
 use crate::elastic::ElasticLaw;
 use crate::error::{MatrError, check_positive};
 use crate::solid::{
@@ -233,7 +236,7 @@ impl SolidAdaptationInputs {
         }
     }
 
-    /// Validates caller-supplied inputs (`id`, `name`, `max_service_temp_k`, `appearance`, and optional specs).
+    /// Validates caller-supplied inputs (`id`, `name`, `locale`, `max_service_temp_k`, `appearance`, and optional specs).
     pub fn validate(&self, subject: &str) -> CatalogResult<()> {
         if let Some(ref id) = self.id {
             id.validate().map_err(|err| map_matr_error(subject, err))?;
@@ -244,6 +247,9 @@ impl SolidAdaptationInputs {
             return Err(CatalogError::MissingData {
                 item: format!("SolidAdaptationInputs[{subject}].name"),
             });
+        }
+        if let Some(ref locale) = self.locale {
+            let _ = normalize_locale_tag(locale)?;
         }
         check_positive("max_service_temp_k", self.max_service_temp_k)
             .map_err(|err| map_matr_error(subject, err))?;
@@ -296,9 +302,421 @@ pub fn evaluate_profile(
     preferred_basis: Option<ValueBasis>,
     jurisdiction: Option<&str>,
 ) -> CatalogResult<ReadinessReport> {
-    let (_, _, record) = catalog.locate_record_with_pack(id, revision)?;
+    let (pack_id, pack, record) = catalog.locate_record_with_pack(id, revision)?;
+    evaluate_profile_with_resolver(
+        record.id.clone(),
+        record.revision.clone(),
+        record.lifecycle.clone(),
+        profile,
+        |prop| {
+            resolve_property_in_record(
+                catalog,
+                pack_id,
+                pack,
+                record,
+                prop,
+                ctx,
+                preferred_basis,
+                jurisdiction,
+            )
+        },
+    )
+}
+
+/// Evaluates whether a material record or override satisfies a [`ReadinessProfile`] using a
+/// [`ProjectSnapshot`] and optional [`MaterialCatalog`].
+///
+/// Uses snapshot overrides and cached entries offline (`catalog = None`) and falls back to
+/// `catalog` (after pinned-pack verification) for uncached properties. Rejects deprecated
+/// records with [`CatalogError::UnsupportedCondition`].
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_profile_in_snapshot(
+    snapshot: &ProjectSnapshot,
+    catalog: Option<&MaterialCatalog>,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    profile: ReadinessProfile,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+) -> CatalogResult<ReadinessReport> {
+    let meta = resolve_snapshot_target_meta(snapshot, catalog, id, revision)?;
+    let query_rev = meta.query_revision.as_ref();
+    evaluate_profile_with_resolver(
+        meta.record_id.clone(),
+        meta.record_revision,
+        meta.lifecycle,
+        profile,
+        |prop| {
+            snapshot.resolve_from_snapshot(
+                catalog,
+                &meta.record_id,
+                query_rev,
+                prop,
+                ctx,
+                preferred_basis,
+                jurisdiction,
+            )
+        },
+    )
+}
+
+/// Resolves validated CAD mass properties (`density_kg_m3 > 0`) for a solver-ready catalog record.
+pub fn resolve_cad_mass(
+    catalog: &MaterialCatalog,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+) -> CatalogResult<CadMassData> {
+    let (pack_id, pack, record) = catalog.locate_record_with_pack(id, revision)?;
+    check_lifecycle_for_extraction_state(&record.id, &record.lifecycle)?;
+    resolve_cad_mass_with_resolver(record.id.clone(), record.revision.clone(), |prop| {
+        resolve_property_in_record(
+            catalog,
+            pack_id,
+            pack,
+            record,
+            prop,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+        )
+    })
+}
+
+/// Resolves validated CAD mass properties (`density_kg_m3 > 0`) using a [`ProjectSnapshot`] and
+/// optional [`MaterialCatalog`].
+pub fn resolve_cad_mass_in_snapshot(
+    snapshot: &ProjectSnapshot,
+    catalog: Option<&MaterialCatalog>,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+) -> CatalogResult<CadMassData> {
+    let meta = resolve_snapshot_target_meta(snapshot, catalog, id, revision)?;
+    check_lifecycle_for_extraction_state(&meta.record_id, &meta.lifecycle)?;
+    let query_rev = meta.query_revision.as_ref();
+    resolve_cad_mass_with_resolver(meta.record_id.clone(), meta.record_revision, |prop| {
+        snapshot.resolve_from_snapshot(
+            catalog,
+            &meta.record_id,
+            query_rev,
+            prop,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+        )
+    })
+}
+
+/// Resolves validated linear isotropic elastic properties (`E > 0`, `-1 < nu < 0.5`) for a
+/// solver-ready catalog record.
+pub fn resolve_linear_isotropic_fea(
+    catalog: &MaterialCatalog,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+) -> CatalogResult<LinearIsotropicFeaData> {
+    let (pack_id, pack, record) = catalog.locate_record_with_pack(id, revision)?;
+    check_lifecycle_for_extraction_state(&record.id, &record.lifecycle)?;
+    resolve_linear_isotropic_fea_with_resolver(record.id.clone(), record.revision.clone(), |prop| {
+        resolve_property_in_record(
+            catalog,
+            pack_id,
+            pack,
+            record,
+            prop,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+        )
+    })
+}
+
+/// Resolves validated linear isotropic elastic properties (`E > 0`, `-1 < nu < 0.5`) using a
+/// [`ProjectSnapshot`] and optional [`MaterialCatalog`].
+pub fn resolve_linear_isotropic_fea_in_snapshot(
+    snapshot: &ProjectSnapshot,
+    catalog: Option<&MaterialCatalog>,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+) -> CatalogResult<LinearIsotropicFeaData> {
+    let meta = resolve_snapshot_target_meta(snapshot, catalog, id, revision)?;
+    check_lifecycle_for_extraction_state(&meta.record_id, &meta.lifecycle)?;
+    let query_rev = meta.query_revision.as_ref();
+    resolve_linear_isotropic_fea_with_resolver(
+        meta.record_id.clone(),
+        meta.record_revision,
+        |prop| {
+            snapshot.resolve_from_snapshot(
+                catalog,
+                &meta.record_id,
+                query_rev,
+                prop,
+                ctx,
+                preferred_basis,
+                jurisdiction,
+            )
+        },
+    )
+}
+
+/// Resolves validated linear isotropic elasticity and mass density for a solver-ready catalog record.
+pub fn resolve_linear_isotropic_fea_with_mass(
+    catalog: &MaterialCatalog,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+) -> CatalogResult<LinearIsotropicFeaWithMassData> {
+    let (pack_id, pack, record) = catalog.locate_record_with_pack(id, revision)?;
+    check_lifecycle_for_extraction_state(&record.id, &record.lifecycle)?;
+    resolve_linear_isotropic_fea_with_mass_with_resolver(
+        record.id.clone(),
+        record.revision.clone(),
+        |prop| {
+            resolve_property_in_record(
+                catalog,
+                pack_id,
+                pack,
+                record,
+                prop,
+                ctx,
+                preferred_basis,
+                jurisdiction,
+            )
+        },
+    )
+}
+
+/// Resolves validated linear isotropic elasticity and mass density using a [`ProjectSnapshot`] and
+/// optional [`MaterialCatalog`].
+pub fn resolve_linear_isotropic_fea_with_mass_in_snapshot(
+    snapshot: &ProjectSnapshot,
+    catalog: Option<&MaterialCatalog>,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+) -> CatalogResult<LinearIsotropicFeaWithMassData> {
+    let meta = resolve_snapshot_target_meta(snapshot, catalog, id, revision)?;
+    check_lifecycle_for_extraction_state(&meta.record_id, &meta.lifecycle)?;
+    let query_rev = meta.query_revision.as_ref();
+    resolve_linear_isotropic_fea_with_mass_with_resolver(
+        meta.record_id.clone(),
+        meta.record_revision,
+        |prop| {
+            snapshot.resolve_from_snapshot(
+                catalog,
+                &meta.record_id,
+                query_rev,
+                prop,
+                ctx,
+                preferred_basis,
+                jurisdiction,
+            )
+        },
+    )
+}
+
+/// Adapts a solver-ready catalog record into a fully validated [`SolidMaterial`] when all required
+/// mechanical and thermal properties resolve as valid scalars and `inputs` validate.
+pub fn to_solid_material(
+    catalog: &MaterialCatalog,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+    inputs: &SolidAdaptationInputs,
+) -> CatalogResult<SolidMaterial> {
+    let (pack_id, pack, record) = catalog.locate_record_with_pack(id, revision)?;
+    check_lifecycle_for_extraction_state(&record.id, &record.lifecycle)?;
+    let subject = record.id.as_str();
+    inputs.validate(subject)?;
+
+    let mut resolve_prop = |prop: &QuantityKind| {
+        resolve_property_in_record(
+            catalog,
+            pack_id,
+            pack,
+            record,
+            prop,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+        )
+    };
+
+    let fea = resolve_linear_isotropic_fea_with_resolver(
+        record.id.clone(),
+        record.revision.clone(),
+        &mut resolve_prop,
+    )?;
+    let mass = resolve_cad_mass_with_resolver(
+        record.id.clone(),
+        record.revision.clone(),
+        &mut resolve_prop,
+    )?;
+
+    let (conductivity_w_mk, _) =
+        resolve_scalar_with(&QuantityKind::ThermalConductivity, &mut resolve_prop)?;
+    let (specific_heat_j_kgk, _) =
+        resolve_scalar_with(&QuantityKind::SpecificHeat, &mut resolve_prop)?;
+    let (thermal_expansion_1_k, _) =
+        resolve_scalar_with(&QuantityKind::ThermalExpansion, &mut resolve_prop)?;
+
+    let thermal = ThermalProperties {
+        conductivity_w_mk,
+        specific_heat_j_kgk,
+        thermal_expansion_1_k,
+        max_service_temp_k: inputs.max_service_temp_k,
+    };
+    thermal
+        .validate()
+        .map_err(|err| map_matr_error(subject, err))?;
+
+    let mat_id = match &inputs.id {
+        Some(custom_id) => custom_id.clone(),
+        None => MaterialId::new(record.id.slug()).map_err(|err| map_matr_error(subject, err))?,
+    };
+    let name = match &inputs.name {
+        Some(custom_name) => custom_name.clone(),
+        None => resolve_localized(
+            &record.labels,
+            inputs.locale.as_deref(),
+            &pack.manifest.default_locale,
+            &record.id,
+        )
+        .to_owned(),
+    };
+
+    let solid = SolidMaterial {
+        id: mat_id,
+        name,
+        category: inputs.category.unwrap_or(record.category),
+        density_kg_m3: mass.density_kg_m3,
+        elastic: fea.elastic,
+        plastic: inputs.plastic.clone(),
+        hyperelastic: inputs.hyperelastic.clone(),
+        failure: inputs.failure.clone(),
+        thermal,
+        print_spec: inputs.print_spec,
+        aec: inputs.aec.clone(),
+        machinability: inputs.machinability,
+        appearance: inputs.appearance,
+    };
+    solid
+        .validate()
+        .map_err(|err| map_matr_error(subject, err))?;
+    Ok(solid)
+}
+
+struct SnapshotTargetMeta {
+    record_id: QualifiedId,
+    record_revision: RecordRevision,
+    lifecycle: LifecycleState,
+    query_revision: Option<RecordRevision>,
+}
+
+fn resolve_snapshot_target_meta(
+    snapshot: &ProjectSnapshot,
+    catalog: Option<&MaterialCatalog>,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+) -> CatalogResult<SnapshotTargetMeta> {
+    if !snapshot
+        .schema_version
+        .is_compatible_with(SNAPSHOT_SCHEMA_VERSION)
+    {
+        return Err(CatalogError::UnsupportedSchema {
+            version: snapshot.schema_version.to_string(),
+            supported: SNAPSHOT_SCHEMA_VERSION.to_string(),
+        });
+    }
+
+    if let Some(ov) = snapshot.find_override(id, revision)? {
+        let (root_id, root_rev) = snapshot.override_root_parent(ov)?;
+        if let Some(cat) = catalog
+            && let Ok((_, _, root_rec)) = cat.locate_record_with_pack(root_id, root_rev)
+            && matches!(root_rec.lifecycle, LifecycleState::Deprecated { .. })
+        {
+            let _ = check_lifecycle_for_evaluation_state(&root_rec.id, &root_rec.lifecycle)?;
+        }
+        return Ok(SnapshotTargetMeta {
+            record_id: ov.id.clone(),
+            record_revision: ov.revision.clone(),
+            lifecycle: LifecycleState::SolverReady,
+            query_revision: Some(ov.revision.clone()),
+        });
+    }
+
+    match catalog {
+        Some(cat) => {
+            if snapshot.verify_pinned_packs(cat).is_ok() {
+                let (_, _, record) = cat.locate_record_with_pack(id, revision)?;
+                return Ok(SnapshotTargetMeta {
+                    record_id: record.id.clone(),
+                    record_revision: record.revision.clone(),
+                    lifecycle: record.lifecycle.clone(),
+                    query_revision: Some(record.revision.clone()),
+                });
+            }
+            if let Some(cached_rev) = snapshot.saved_entry_revision(id, revision)? {
+                if let Some(rec) = cat.get_exact(id, &cached_rev)
+                    && matches!(rec.lifecycle, LifecycleState::Deprecated { .. })
+                {
+                    let _ = check_lifecycle_for_evaluation_state(&rec.id, &rec.lifecycle)?;
+                }
+                return Ok(SnapshotTargetMeta {
+                    record_id: id.clone(),
+                    record_revision: cached_rev,
+                    lifecycle: LifecycleState::SolverReady,
+                    query_revision: revision.cloned(),
+                });
+            }
+            let (_, _, record) = cat.locate_record_with_pack(id, revision)?;
+            Ok(SnapshotTargetMeta {
+                record_id: record.id.clone(),
+                record_revision: record.revision.clone(),
+                lifecycle: record.lifecycle.clone(),
+                query_revision: Some(record.revision.clone()),
+            })
+        }
+        None => {
+            let Some(cached_rev) = snapshot.saved_entry_revision(id, revision)? else {
+                return Err(snapshot.missing_pinned_pack_offline(id));
+            };
+            Ok(SnapshotTargetMeta {
+                record_id: id.clone(),
+                record_revision: cached_rev,
+                lifecycle: LifecycleState::SolverReady,
+                query_revision: revision.cloned(),
+            })
+        }
+    }
+}
+
+fn evaluate_profile_with_resolver(
+    record_id: QualifiedId,
+    record_revision: RecordRevision,
+    lifecycle: LifecycleState,
+    profile: ReadinessProfile,
+    mut resolve_prop: impl FnMut(&QuantityKind) -> CatalogResult<ResolvedProperty>,
+) -> CatalogResult<ReadinessReport> {
     let mut blocking_reasons = Vec::new();
-    if let Some(lifecycle_reason) = check_lifecycle_for_evaluation(record)? {
+    if let Some(lifecycle_reason) = check_lifecycle_for_evaluation_state(&record_id, &lifecycle)? {
         blocking_reasons.push(lifecycle_reason);
     }
 
@@ -307,14 +725,7 @@ pub fn evaluate_profile(
     let mut nu_opt = None;
 
     for prop in profile.required_properties() {
-        let res = catalog.resolve_property(
-            &record.id,
-            Some(&record.revision),
-            &prop,
-            ctx,
-            preferred_basis,
-            jurisdiction,
-        );
+        let res = resolve_prop(&prop);
         let (outcome, mut satisfied) = outcome_from_resolution(res, &prop);
 
         if let PropertyOutcome::Scalar { si_value, .. } = &outcome {
@@ -369,7 +780,7 @@ pub fn evaluate_profile(
     }
 
     let lifecycle_ok = matches!(
-        record.lifecycle,
+        lifecycle,
         LifecycleState::SolverReady | LifecycleState::Generic
     );
     let ready =
@@ -377,63 +788,101 @@ pub fn evaluate_profile(
 
     Ok(ReadinessReport {
         profile,
-        record_id: record.id.clone(),
-        record_revision: record.revision.clone(),
-        lifecycle: record.lifecycle.clone(),
+        record_id,
+        record_revision,
+        lifecycle,
         ready,
         properties,
         blocking_reasons,
     })
 }
 
-/// Resolves validated CAD mass properties (`density_kg_m3 > 0`) for a solver-ready catalog record.
-pub fn resolve_cad_mass(
-    catalog: &MaterialCatalog,
+fn check_lifecycle_for_evaluation_state(
     id: &QualifiedId,
-    revision: Option<&RecordRevision>,
-    ctx: &QueryContext,
-    preferred_basis: Option<ValueBasis>,
-    jurisdiction: Option<&str>,
+    lifecycle: &LifecycleState,
+) -> CatalogResult<Option<String>> {
+    match lifecycle {
+        LifecycleState::Deprecated {
+            superseded_by,
+            reason,
+        } => {
+            let suffix = superseded_by
+                .as_ref()
+                .map_or_else(String::new, |rep| format!("; superseded by `{rep}`"));
+            Err(CatalogError::UnsupportedCondition {
+                condition: format!("catalog record `{id}` is deprecated ({reason}){suffix}"),
+            })
+        }
+        LifecycleState::Indexed => Ok(Some(format!(
+            "record `{id}` has lifecycle state Indexed and is not solver-ready"
+        ))),
+        LifecycleState::Generic | LifecycleState::SolverReady => Ok(None),
+    }
+}
+
+fn check_lifecycle_for_extraction_state(
+    id: &QualifiedId,
+    lifecycle: &LifecycleState,
+) -> CatalogResult<()> {
+    if let Some(reason) = check_lifecycle_for_evaluation_state(id, lifecycle)? {
+        return Err(CatalogError::UnsupportedCondition { condition: reason });
+    }
+    Ok(())
+}
+
+fn resolve_cad_mass_with_resolver(
+    record_id: QualifiedId,
+    record_revision: RecordRevision,
+    mut resolve_prop: impl FnMut(&QuantityKind) -> CatalogResult<ResolvedProperty>,
 ) -> CatalogResult<CadMassData> {
-    let (_, _, record) = catalog.locate_record_with_pack(id, revision)?;
-    check_lifecycle_for_extraction(record)?;
-    resolve_cad_mass_for_record(catalog, record, ctx, preferred_basis, jurisdiction)
+    let (density_kg_m3, density) = resolve_scalar_with(&QuantityKind::Density, &mut resolve_prop)?;
+    check_positive("density_kg_m3", density_kg_m3)
+        .map_err(|err| map_matr_error(record_id.as_str(), err))?;
+
+    Ok(CadMassData {
+        record_id,
+        record_revision,
+        density_kg_m3,
+        density,
+    })
 }
 
-/// Resolves validated linear isotropic elastic properties (`E > 0`, `-1 < nu < 0.5`) for a
-/// solver-ready catalog record.
-pub fn resolve_linear_isotropic_fea(
-    catalog: &MaterialCatalog,
-    id: &QualifiedId,
-    revision: Option<&RecordRevision>,
-    ctx: &QueryContext,
-    preferred_basis: Option<ValueBasis>,
-    jurisdiction: Option<&str>,
+fn resolve_linear_isotropic_fea_with_resolver(
+    record_id: QualifiedId,
+    record_revision: RecordRevision,
+    mut resolve_prop: impl FnMut(&QuantityKind) -> CatalogResult<ResolvedProperty>,
 ) -> CatalogResult<LinearIsotropicFeaData> {
-    let (_, _, record) = catalog.locate_record_with_pack(id, revision)?;
-    check_lifecycle_for_extraction(record)?;
-    resolve_linear_isotropic_fea_for_record(catalog, record, ctx, preferred_basis, jurisdiction)
+    let (e_pa, elastic_modulus) =
+        resolve_scalar_with(&QuantityKind::ElasticModulus, &mut resolve_prop)?;
+    let (nu, poisson_ratio) = resolve_scalar_with(&QuantityKind::PoissonRatio, &mut resolve_prop)?;
+
+    let elastic = ElasticLaw::Isotropic { e_pa, nu };
+    elastic
+        .validate_positive_definite()
+        .map_err(|err| map_matr_error(record_id.as_str(), err))?;
+
+    Ok(LinearIsotropicFeaData {
+        record_id,
+        record_revision,
+        e_pa,
+        nu,
+        elastic,
+        elastic_modulus,
+        poisson_ratio,
+    })
 }
 
-/// Resolves validated linear isotropic elasticity and mass density for a solver-ready catalog record.
-pub fn resolve_linear_isotropic_fea_with_mass(
-    catalog: &MaterialCatalog,
-    id: &QualifiedId,
-    revision: Option<&RecordRevision>,
-    ctx: &QueryContext,
-    preferred_basis: Option<ValueBasis>,
-    jurisdiction: Option<&str>,
+fn resolve_linear_isotropic_fea_with_mass_with_resolver(
+    record_id: QualifiedId,
+    record_revision: RecordRevision,
+    mut resolve_prop: impl FnMut(&QuantityKind) -> CatalogResult<ResolvedProperty>,
 ) -> CatalogResult<LinearIsotropicFeaWithMassData> {
-    let (_, _, record) = catalog.locate_record_with_pack(id, revision)?;
-    check_lifecycle_for_extraction(record)?;
-    let fea = resolve_linear_isotropic_fea_for_record(
-        catalog,
-        record,
-        ctx,
-        preferred_basis,
-        jurisdiction,
+    let fea = resolve_linear_isotropic_fea_with_resolver(
+        record_id.clone(),
+        record_revision.clone(),
+        &mut resolve_prop,
     )?;
-    let mass = resolve_cad_mass_for_record(catalog, record, ctx, preferred_basis, jurisdiction)?;
+    let mass = resolve_cad_mass_with_resolver(record_id, record_revision, &mut resolve_prop)?;
 
     Ok(LinearIsotropicFeaWithMassData {
         record_id: fea.record_id,
@@ -448,222 +897,39 @@ pub fn resolve_linear_isotropic_fea_with_mass(
     })
 }
 
-/// Adapts a solver-ready catalog record into a fully validated [`SolidMaterial`] when all required
-/// mechanical and thermal properties resolve as valid scalars and `inputs` validate.
-pub fn to_solid_material(
+#[allow(clippy::too_many_arguments)]
+fn resolve_property_in_record(
     catalog: &MaterialCatalog,
-    id: &QualifiedId,
-    revision: Option<&RecordRevision>,
-    ctx: &QueryContext,
-    preferred_basis: Option<ValueBasis>,
-    jurisdiction: Option<&str>,
-    inputs: &SolidAdaptationInputs,
-) -> CatalogResult<SolidMaterial> {
-    let (_, pack, record) = catalog.locate_record_with_pack(id, revision)?;
-    check_lifecycle_for_extraction(record)?;
-    let subject = record.id.as_str();
-    inputs.validate(subject)?;
-
-    let fea = resolve_linear_isotropic_fea_for_record(
-        catalog,
-        record,
-        ctx,
-        preferred_basis,
-        jurisdiction,
-    )?;
-    let mass = resolve_cad_mass_for_record(catalog, record, ctx, preferred_basis, jurisdiction)?;
-
-    let (conductivity_w_mk, _) = resolve_scalar_property(
-        catalog,
-        &record.id,
-        &record.revision,
-        &QuantityKind::ThermalConductivity,
-        ctx,
-        preferred_basis,
-        jurisdiction,
-    )?;
-    let (specific_heat_j_kgk, _) = resolve_scalar_property(
-        catalog,
-        &record.id,
-        &record.revision,
-        &QuantityKind::SpecificHeat,
-        ctx,
-        preferred_basis,
-        jurisdiction,
-    )?;
-    let (thermal_expansion_1_k, _) = resolve_scalar_property(
-        catalog,
-        &record.id,
-        &record.revision,
-        &QuantityKind::ThermalExpansion,
-        ctx,
-        preferred_basis,
-        jurisdiction,
-    )?;
-
-    let thermal = ThermalProperties {
-        conductivity_w_mk,
-        specific_heat_j_kgk,
-        thermal_expansion_1_k,
-        max_service_temp_k: inputs.max_service_temp_k,
-    };
-    thermal
-        .validate()
-        .map_err(|err| map_matr_error(subject, err))?;
-
-    let mat_id = match &inputs.id {
-        Some(custom_id) => custom_id.clone(),
-        None => MaterialId::new(record.id.slug()).map_err(|err| map_matr_error(subject, err))?,
-    };
-    let name = match &inputs.name {
-        Some(custom_name) => custom_name.clone(),
-        None => resolve_localized(
-            &record.labels,
-            inputs.locale.as_deref(),
-            &pack.manifest.default_locale,
-            &record.id,
-        )
-        .to_owned(),
-    };
-
-    let solid = SolidMaterial {
-        id: mat_id,
-        name,
-        category: inputs.category.unwrap_or(record.category),
-        density_kg_m3: mass.density_kg_m3,
-        elastic: fea.elastic,
-        plastic: inputs.plastic.clone(),
-        hyperelastic: inputs.hyperelastic.clone(),
-        failure: inputs.failure.clone(),
-        thermal,
-        print_spec: inputs.print_spec,
-        aec: inputs.aec.clone(),
-        machinability: inputs.machinability,
-        appearance: inputs.appearance,
-    };
-    solid
-        .validate()
-        .map_err(|err| map_matr_error(subject, err))?;
-    Ok(solid)
-}
-
-fn check_lifecycle_for_evaluation(record: &CatalogRecord) -> CatalogResult<Option<String>> {
-    match &record.lifecycle {
-        LifecycleState::Deprecated {
-            superseded_by,
-            reason,
-        } => {
-            let suffix = superseded_by
-                .as_ref()
-                .map_or_else(String::new, |id| format!("; superseded by `{id}`"));
-            Err(CatalogError::UnsupportedCondition {
-                condition: format!(
-                    "catalog record `{}` is deprecated ({reason}){suffix}",
-                    record.id
-                ),
-            })
-        }
-        LifecycleState::Indexed => Ok(Some(format!(
-            "record `{}` has lifecycle state Indexed and is not solver-ready",
-            record.id
-        ))),
-        LifecycleState::Generic | LifecycleState::SolverReady => Ok(None),
-    }
-}
-
-fn check_lifecycle_for_extraction(record: &CatalogRecord) -> CatalogResult<()> {
-    if let Some(reason) = check_lifecycle_for_evaluation(record)? {
-        return Err(CatalogError::UnsupportedCondition { condition: reason });
-    }
-    Ok(())
-}
-
-fn resolve_cad_mass_for_record(
-    catalog: &MaterialCatalog,
+    pack_id: &str,
+    pack: &CatalogPack,
     record: &CatalogRecord,
-    ctx: &QueryContext,
-    preferred_basis: Option<ValueBasis>,
-    jurisdiction: Option<&str>,
-) -> CatalogResult<CadMassData> {
-    let (density_kg_m3, density) = resolve_scalar_property(
-        catalog,
-        &record.id,
-        &record.revision,
-        &QuantityKind::Density,
-        ctx,
-        preferred_basis,
-        jurisdiction,
-    )?;
-    check_positive("density_kg_m3", density_kg_m3)
-        .map_err(|err| map_matr_error(record.id.as_str(), err))?;
-
-    Ok(CadMassData {
-        record_id: record.id.clone(),
-        record_revision: record.revision.clone(),
-        density_kg_m3,
-        density,
-    })
-}
-
-fn resolve_linear_isotropic_fea_for_record(
-    catalog: &MaterialCatalog,
-    record: &CatalogRecord,
-    ctx: &QueryContext,
-    preferred_basis: Option<ValueBasis>,
-    jurisdiction: Option<&str>,
-) -> CatalogResult<LinearIsotropicFeaData> {
-    let (e_pa, elastic_modulus) = resolve_scalar_property(
-        catalog,
-        &record.id,
-        &record.revision,
-        &QuantityKind::ElasticModulus,
-        ctx,
-        preferred_basis,
-        jurisdiction,
-    )?;
-    let (nu, poisson_ratio) = resolve_scalar_property(
-        catalog,
-        &record.id,
-        &record.revision,
-        &QuantityKind::PoissonRatio,
-        ctx,
-        preferred_basis,
-        jurisdiction,
-    )?;
-
-    let elastic = ElasticLaw::Isotropic { e_pa, nu };
-    elastic
-        .validate_positive_definite()
-        .map_err(|err| map_matr_error(record.id.as_str(), err))?;
-
-    Ok(LinearIsotropicFeaData {
-        record_id: record.id.clone(),
-        record_revision: record.revision.clone(),
-        e_pa,
-        nu,
-        elastic,
-        elastic_modulus,
-        poisson_ratio,
-    })
-}
-
-fn resolve_scalar_property(
-    catalog: &MaterialCatalog,
-    record_id: &QualifiedId,
-    revision: &RecordRevision,
     property: &QuantityKind,
     ctx: &QueryContext,
     preferred_basis: Option<ValueBasis>,
     jurisdiction: Option<&str>,
-) -> CatalogResult<(f64, ResolvedProperty)> {
-    let resolved = catalog.resolve_property(
-        record_id,
-        Some(revision),
+) -> CatalogResult<ResolvedProperty> {
+    resolve_observations(
+        ObservationSource {
+            record_id: &record.id,
+            record_revision: &record.revision,
+            pack_id,
+            default_form: Some(&record.form),
+            observations: &record.observations,
+            evidence: &pack.evidence,
+        },
+        catalog.jurisdictions(),
         property,
         ctx,
         preferred_basis,
         jurisdiction,
-    )?;
+    )
+}
+
+fn resolve_scalar_with(
+    property: &QuantityKind,
+    resolve_prop: &mut impl FnMut(&QuantityKind) -> CatalogResult<ResolvedProperty>,
+) -> CatalogResult<(f64, ResolvedProperty)> {
+    let resolved = resolve_prop(property)?;
     extract_scalar_from_resolved(resolved, property)
 }
 
@@ -1273,6 +1539,214 @@ mod tests {
             to_solid_material(&catalog, &full_id, None, &ctx, None, None, &bad_temp),
             Err(CatalogError::PackValidation { .. })
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn snapshot_profile_evaluation_and_resolution_offline_and_with_override()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::catalog::snapshot::MaterialOverride;
+
+        let mut catalog = MaterialCatalog::new();
+        let rec = build_record(
+            "org.mlrust.profiletest:al_6061_t6",
+            LifecycleState::SolverReady,
+            complete_al6061_observations()?,
+        )?;
+        catalog.load_pack(build_pack(vec![rec])?)?;
+
+        let parent_id = QualifiedId::new("org.mlrust.profiletest:al_6061_t6")?;
+        let ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            ..QueryContext::default()
+        };
+
+        let mut snapshot = ProjectSnapshot::from_catalog(&catalog)?;
+        let _ = snapshot.resolve_and_record(
+            &catalog,
+            &parent_id,
+            None,
+            &QuantityKind::ElasticModulus,
+            &ctx,
+            None,
+            None,
+        )?;
+        let _ = snapshot.resolve_and_record(
+            &catalog,
+            &parent_id,
+            None,
+            &QuantityKind::PoissonRatio,
+            &ctx,
+            None,
+            None,
+        )?;
+
+        // Offline FEA-only profile succeeds using cached entries.
+        let fea_report = evaluate_profile_in_snapshot(
+            &snapshot,
+            None,
+            &parent_id,
+            None,
+            ReadinessProfile::LinearIsotropicFea,
+            &ctx,
+            None,
+            None,
+        )?;
+        assert!(fea_report.ready);
+        let offline_fea = resolve_linear_isotropic_fea_in_snapshot(
+            &snapshot, None, &parent_id, None, &ctx, None, None,
+        )?;
+        assert!((offline_fea.e_pa - 68.9e9).abs() < 1.0);
+        assert!((offline_fea.nu - 0.33).abs() < 1e-12);
+
+        // Offline FEA+Mass fails on missing Density until Density is cached or supplied by override.
+        let partial_report = evaluate_profile_in_snapshot(
+            &snapshot,
+            None,
+            &parent_id,
+            None,
+            ReadinessProfile::LinearIsotropicFeaWithMass,
+            &ctx,
+            None,
+            None,
+        )?;
+        assert!(!partial_report.ready);
+        assert!(matches!(
+            partial_report.properties[2].outcome,
+            PropertyOutcome::Invalid {
+                error: CatalogError::MissingPinnedPack { .. }
+            }
+        ));
+        assert!(matches!(
+            resolve_linear_isotropic_fea_with_mass_in_snapshot(
+                &snapshot, None, &parent_id, None, &ctx, None, None
+            ),
+            Err(CatalogError::MissingPinnedPack { .. })
+        ));
+
+        // Online catalog fallback resolves uncached Density cleanly.
+        let online_mass = resolve_cad_mass_in_snapshot(
+            &snapshot,
+            Some(&catalog),
+            &parent_id,
+            None,
+            &ctx,
+            None,
+            None,
+        )?;
+        assert!((online_mass.density_kg_m3 - 2_700.0).abs() < 1e-6);
+
+        // Local MaterialOverride supplies Density = 2.80 g/cm3 while E and nu fall back offline
+        // to the parent's cached snapshot entries.
+        let mut evidence = BTreeMap::new();
+        let _ = evidence.insert(
+            "ev_density".to_owned(),
+            EvidenceRecord {
+                source_id: "project_lab_2026".to_owned(),
+                standard: None,
+                basis: ValueBasis::Measured,
+                redistribution: RedistributionStatus::Proprietary,
+                sample_count: Some(3),
+                test_method: None,
+                citation: None,
+                notes: None,
+            },
+        );
+        let ov_id = QualifiedId::new("com.acme.project:al_6061_measured_density")?;
+        snapshot.add_override(MaterialOverride {
+            id: ov_id.clone(),
+            revision: RecordRevision::new("1")?,
+            parent_id: parent_id.clone(),
+            parent_revision: Some(RecordRevision::new("2025.1")?),
+            reason: "Measured billet density".to_owned(),
+            author: "A. Engineer".to_owned(),
+            observations: vec![PropertyObservation {
+                property: QuantityKind::Density,
+                basis: ValueBasis::Measured,
+                value: PropertyValue::Scalar(UnitValue::from_unit(
+                    2.80,
+                    &UnitSpec::from_symbol("g/cm3")?,
+                    Some(3),
+                )?),
+                applicability: Applicability {
+                    form: Some(ProductForm::Plate),
+                    ..Applicability::default()
+                },
+                evidence_id: "ev_density".to_owned(),
+                jurisdiction: None,
+            }],
+            evidence,
+        })?;
+
+        let ov_report = evaluate_profile_in_snapshot(
+            &snapshot,
+            None,
+            &ov_id,
+            None,
+            ReadinessProfile::LinearIsotropicFeaWithMass,
+            &ctx,
+            None,
+            None,
+        )?;
+        assert!(ov_report.ready);
+        assert_eq!(ov_report.record_id, ov_id);
+
+        let ov_fea_mass = resolve_linear_isotropic_fea_with_mass_in_snapshot(
+            &snapshot, None, &ov_id, None, &ctx, None, None,
+        )?;
+        assert_eq!(ov_fea_mass.record_id, ov_id);
+        assert!((ov_fea_mass.density_kg_m3 - 2_800.0).abs() < 1e-6);
+        assert!((ov_fea_mass.e_pa - 68.9e9).abs() < 1.0);
+        assert!((ov_fea_mass.nu - 0.33).abs() < 1e-12);
+        assert_eq!(ov_fea_mass.density.record_id, ov_id);
+        assert_eq!(ov_fea_mass.elastic_modulus.record_id, parent_id);
+        assert_eq!(ov_fea_mass.poisson_ratio.record_id, parent_id);
+        Ok(())
+    }
+
+    #[test]
+    fn solid_adaptation_inputs_validates_locale_tag() -> Result<(), Box<dyn std::error::Error>> {
+        let mut catalog = MaterialCatalog::new();
+        let mut rec = build_record(
+            "org.mlrust.profiletest:al_locale",
+            LifecycleState::SolverReady,
+            complete_al6061_observations()?,
+        )?;
+        let _ = rec
+            .labels
+            .translations
+            .insert("ms-my".to_owned(), "Aluminium 6061-T6".to_owned());
+        catalog.load_pack(build_pack(vec![rec])?)?;
+
+        let id = QualifiedId::new("org.mlrust.profiletest:al_locale")?;
+        let ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            ..QueryContext::default()
+        };
+        let appearance = PbrAppearance {
+            base_color_rgb: [0.8, 0.8, 0.8],
+            metallic: 0.9,
+            roughness: 0.3,
+        };
+
+        for bad_locale in ["", "   ", "en--us", "en us", "en/us"] {
+            let mut bad_inputs = SolidAdaptationInputs::new(450.0, appearance);
+            bad_inputs.locale = Some(bad_locale.to_owned());
+            assert!(matches!(
+                bad_inputs.validate("test"),
+                Err(CatalogError::PackValidation { .. })
+            ));
+            assert!(matches!(
+                to_solid_material(&catalog, &id, None, &ctx, None, None, &bad_inputs),
+                Err(CatalogError::PackValidation { .. })
+            ));
+        }
+
+        let mut valid_inputs = SolidAdaptationInputs::new(450.0, appearance);
+        valid_inputs.locale = Some("ms_MY".to_owned());
+        valid_inputs.validate("test")?;
+        let solid = to_solid_material(&catalog, &id, None, &ctx, None, None, &valid_inputs)?;
+        assert_eq!(solid.name, "Aluminium 6061-T6");
         Ok(())
     }
 }

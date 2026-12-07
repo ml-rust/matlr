@@ -31,8 +31,10 @@ pub use pack::{
 pub use profile::{
     CadMassData, LinearIsotropicFeaData, LinearIsotropicFeaWithMassData, PropertyOutcome,
     PropertyRequirementStatus, ReadinessProfile, ReadinessReport, SolidAdaptationInputs,
-    evaluate_profile, resolve_cad_mass, resolve_linear_isotropic_fea,
-    resolve_linear_isotropic_fea_with_mass, to_solid_material,
+    evaluate_profile, evaluate_profile_in_snapshot, resolve_cad_mass, resolve_cad_mass_in_snapshot,
+    resolve_linear_isotropic_fea, resolve_linear_isotropic_fea_in_snapshot,
+    resolve_linear_isotropic_fea_with_mass, resolve_linear_isotropic_fea_with_mass_in_snapshot,
+    to_solid_material,
 };
 pub use quantity::{Bound, Dimension, Interval, QuantityKind, UnitSpec, UnitValue};
 pub use resolver::{CatalogSearchQuery, MaterialCatalog, ResolvedProperty, SearchHit};
