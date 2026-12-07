@@ -59,14 +59,28 @@ cargo add matlr
 ```rust
 use matlr::{MaterialId, MaterialRegistry};
 
-let registry = MaterialRegistry::with_builtin_presets()?;
-let aluminum = registry.solid(&MaterialId::new("al_6061_t6"))?;
-let brass_on_pla = registry.tribology(
-    &MaterialId::new("brass_c360"),
-    &MaterialId::new("pla_fdm"),
-    false,
-);
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let registry = MaterialRegistry::with_builtin_presets();
+    let aluminum = registry
+        .solid_by_str("al_6061_t6")
+        .ok_or("missing al_6061_t6 preset")?;
+    let brass_on_pla = registry.tribology(
+        &MaterialId::new("brass_c360")?,
+        &MaterialId::new("pla_fdm")?,
+        false,
+    );
+    assert!(aluminum.density_kg_m3 > 0.0);
+    assert!(brass_on_pla.is_some());
+    Ok(())
+}
 ```
+
+## Physical Validation vs. Source Verification
+
+Built-in presets are generic engineering reference cards. They are not code-certified standard tables.
+
+- **Physical checks**: `validate()` and `validate_all()` check positive density, positive-definite stiffness matrices, and valid parameter bounds.
+- **Source responsibility**: Supply mill certificates or ASTM, ISO, and EN tables for certified design work.
 
 ## Building from Source
 

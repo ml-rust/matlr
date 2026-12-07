@@ -11,6 +11,32 @@
 //! - AEC/BIM properties, Kienzle machinability, PBR appearance, fluids, and
 //!   symmetric contact tribology matrices.
 //! - Deterministic `BTreeMap`-backed `MaterialRegistry` with built-in engineering presets.
+//!
+//! ## Physical Validation vs. Source Verification
+//!
+//! Built-in presets are generic engineering reference cards. They are not code-certified
+//! standard tables. `MaterialRegistry::validate_all` checks positive density,
+//! positive-definite stiffness matrices, and valid parameter bounds. Supply mill
+//! certificates or ASTM, ISO, and EN tables for certified design work.
+//!
+//! # Examples
+//!
+//! ```
+//! use matlr::{MaterialId, MaterialRegistry};
+//!
+//! let registry = MaterialRegistry::with_builtin_presets();
+//! let aluminum = registry
+//!     .solid_by_str("al_6061_t6")
+//!     .ok_or("missing al_6061_t6 preset")?;
+//! let brass_on_pla = registry.tribology(
+//!     &MaterialId::new("brass_c360")?,
+//!     &MaterialId::new("pla_fdm")?,
+//!     false,
+//! );
+//! assert!(aluminum.density_kg_m3 > 0.0);
+//! assert!(brass_on_pla.is_some());
+//! Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
 pub mod additive;
 pub mod elastic;
