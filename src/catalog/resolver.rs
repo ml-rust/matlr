@@ -55,7 +55,7 @@ pub struct SearchHit<'a> {
 }
 
 /// Resolved property observation along with provenance, applicability, and record identity.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ResolvedProperty {
     /// Quantity kind resolved.
     pub property: QuantityKind,
@@ -365,136 +365,36 @@ impl MaterialCatalog {
         jurisdiction: Option<&str>,
     ) -> CatalogResult<ResolvedProperty> {
         let (pack_id, pack, record) = self.locate_record_with_pack(id, revision)?;
-
-        let prop_obs: Vec<&PropertyObservation> = record
-            .observations
-            .iter()
-            .filter(|obs| &obs.property == property)
-            .collect();
-        if prop_obs.is_empty() {
-            return Err(CatalogError::MissingData {
-                item: format!("property `{property:?}` on record `{id}`"),
-            });
-        }
-
-        let scoped_obs = scope_by_jurisdiction(&prop_obs, property, jurisdiction)?;
-
-        let mut applies: Vec<&PropertyObservation> = Vec::new();
-        let mut missing_fields = BTreeSet::new();
-        let mut mismatches = BTreeSet::new();
-
-        for obs in scoped_obs {
-            if obs.applicability.form.is_none()
-                && let Some(ref req_form) = ctx.form
-                && &record.form != req_form
-            {
-                let _ = mismatches.insert(format!(
-                    "form: expected {:?}, got {:?}",
-                    record.form, req_form
-                ));
-                continue;
-            }
-
-            match obs.applicability.evaluate(ctx) {
-                ApplicabilityMatch::Applies => applies.push(obs),
-                ApplicabilityMatch::MissingContext { missing_fields: mf } => {
-                    for field in mf {
-                        let _ = missing_fields.insert(field);
-                    }
-                }
-                ApplicabilityMatch::DoesNotApply { mismatches: mm } => {
-                    for reason in mm {
-                        let _ = mismatches.insert(reason);
-                    }
-                }
-            }
-        }
-
-        if applies.is_empty() {
-            if !missing_fields.is_empty() {
-                return Err(CatalogError::MissingContext {
-                    fields: missing_fields.into_iter().collect(),
-                });
-            }
-            return Err(CatalogError::UnsupportedCondition {
-                condition: mismatches.into_iter().collect::<Vec<_>>().join("; "),
-            });
-        }
-
-        if let Some(pref) = preferred_basis
-            && applies.iter().any(|obs| obs.basis == pref)
-        {
-            applies.retain(|obs| obs.basis == pref);
-        }
-
-        if has_multiple_bases(&applies)
-            && let Some(jur_code) = jurisdiction
-            && let Some(profile) = self.jurisdictions.get(jur_code)
-            && let Some(&jur_basis) = profile
-                .preferred_basis
-                .iter()
-                .find(|&&jb| applies.iter().any(|obs| obs.basis == jb))
-        {
-            applies.retain(|obs| obs.basis == jur_basis);
-        }
-
-        if has_multiple_bases(&applies) {
-            return Err(CatalogError::AmbiguousMatch {
-                subject: format!("{id}:{property:?}"),
-                count: applies.len(),
-            });
-        }
-
-        applies.sort_by(|a, b| {
-            a.evidence_id
-                .cmp(&b.evidence_id)
-                .then_with(|| a.jurisdiction.cmp(&b.jurisdiction))
-        });
-
-        let Some(&winner) = applies.first() else {
-            return Err(CatalogError::MissingData {
-                item: format!("property `{property:?}` on record `{id}`"),
-            });
-        };
-
-        for &other in applies.iter().skip(1) {
-            if !property_values_agree(&winner.value, &other.value) {
-                return Err(CatalogError::ConflictingSources {
-                    subject: format!("{id}:{property:?}"),
-                    detail: format!(
-                        "observations `{}` and `{}` disagree under basis `{:?}`",
-                        winner.evidence_id, other.evidence_id, winner.basis
-                    ),
-                });
-            }
-        }
-
-        let evidence = pack
-            .evidence
-            .get(&winner.evidence_id)
-            .cloned()
-            .ok_or_else(|| CatalogError::MissingData {
-                item: format!(
-                    "evidence `{}` for record `{}` in pack `{pack_id}`",
-                    winner.evidence_id, record.id
-                ),
-            })?;
-
-        Ok(ResolvedProperty {
-            property: winner.property.clone(),
-            basis: winner.basis,
-            value: winner.value.clone(),
-            applicability: winner.applicability.clone(),
-            evidence,
-            record_id: record.id.clone(),
-            record_revision: record.revision.clone(),
-            pack_id: pack_id.to_owned(),
-        })
+        resolve_observations(
+            ObservationSource {
+                record_id: &record.id,
+                record_revision: &record.revision,
+                pack_id,
+                default_form: Some(&record.form),
+                observations: &record.observations,
+                evidence: &pack.evidence,
+            },
+            &self.jurisdictions,
+            property,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+        )
     }
 
     /// Returns a reference to all loaded packs keyed by `pack_id`.
     pub fn packs(&self) -> &BTreeMap<String, CatalogPack> {
         &self.packs
+    }
+
+    /// Returns the SHA-256 content digest of a loaded pack, if present.
+    pub fn pack_digest(&self, pack_id: &str) -> Option<&str> {
+        self.pack_digests.get(pack_id).map(String::as_str)
+    }
+
+    /// Returns the deterministic map of loaded pack identifiers to SHA-256 content digests.
+    pub fn pack_digests(&self) -> &BTreeMap<String, String> {
+        &self.pack_digests
     }
 
     /// Returns all loaded records ordered deterministically by `(QualifiedId, RecordRevision)`.
@@ -515,12 +415,17 @@ impl MaterialCatalog {
         self.jurisdictions.get(code)
     }
 
+    /// Returns all loaded jurisdiction profiles keyed by jurisdiction code.
+    pub fn jurisdictions(&self) -> &BTreeMap<String, JurisdictionProfile> {
+        &self.jurisdictions
+    }
+
     /// Looks up an [`EvidenceRecord`] inside a specific loaded pack.
     pub fn evidence_for(&self, pack_id: &str, evidence_id: &str) -> Option<&EvidenceRecord> {
         self.packs.get(pack_id)?.evidence.get(evidence_id)
     }
 
-    fn locate_record_with_pack(
+    pub(crate) fn locate_record_with_pack(
         &self,
         id: &QualifiedId,
         revision: Option<&RecordRevision>,
@@ -746,6 +651,147 @@ fn verify_dependency(
     Ok(())
 }
 
+pub(crate) struct ObservationSource<'a> {
+    pub(crate) record_id: &'a QualifiedId,
+    pub(crate) record_revision: &'a RecordRevision,
+    pub(crate) pack_id: &'a str,
+    pub(crate) default_form: Option<&'a ProductForm>,
+    pub(crate) observations: &'a [PropertyObservation],
+    pub(crate) evidence: &'a BTreeMap<String, EvidenceRecord>,
+}
+
+pub(crate) fn resolve_observations(
+    source: ObservationSource<'_>,
+    jurisdictions: &BTreeMap<String, JurisdictionProfile>,
+    property: &QuantityKind,
+    ctx: &QueryContext,
+    preferred_basis: Option<ValueBasis>,
+    jurisdiction: Option<&str>,
+) -> CatalogResult<ResolvedProperty> {
+    let prop_obs: Vec<&PropertyObservation> = source
+        .observations
+        .iter()
+        .filter(|obs| &obs.property == property)
+        .collect();
+    if prop_obs.is_empty() {
+        return Err(CatalogError::MissingData {
+            item: format!("property `{property:?}` on record `{}`", source.record_id),
+        });
+    }
+
+    let scoped_obs = scope_by_jurisdiction(&prop_obs, property, jurisdiction)?;
+
+    let mut applies: Vec<&PropertyObservation> = Vec::new();
+    let mut missing_fields = BTreeSet::new();
+    let mut mismatches = BTreeSet::new();
+
+    for obs in scoped_obs {
+        if obs.applicability.form.is_none()
+            && let Some(default_form) = source.default_form
+            && let Some(ref req_form) = ctx.form
+            && default_form != req_form
+        {
+            let _ = mismatches.insert(format!("form: expected {default_form:?}, got {req_form:?}"));
+            continue;
+        }
+
+        match obs.applicability.evaluate(ctx) {
+            ApplicabilityMatch::Applies => applies.push(obs),
+            ApplicabilityMatch::MissingContext { missing_fields: mf } => {
+                for field in mf {
+                    let _ = missing_fields.insert(field);
+                }
+            }
+            ApplicabilityMatch::DoesNotApply { mismatches: mm } => {
+                for reason in mm {
+                    let _ = mismatches.insert(reason);
+                }
+            }
+        }
+    }
+
+    if applies.is_empty() {
+        if !missing_fields.is_empty() {
+            return Err(CatalogError::MissingContext {
+                fields: missing_fields.into_iter().collect(),
+            });
+        }
+        return Err(CatalogError::UnsupportedCondition {
+            condition: mismatches.into_iter().collect::<Vec<_>>().join("; "),
+        });
+    }
+
+    if let Some(pref) = preferred_basis
+        && applies.iter().any(|obs| obs.basis == pref)
+    {
+        applies.retain(|obs| obs.basis == pref);
+    }
+
+    if has_multiple_bases(&applies)
+        && let Some(jur_code) = jurisdiction
+        && let Some(profile) = jurisdictions.get(jur_code)
+        && let Some(&jur_basis) = profile
+            .preferred_basis
+            .iter()
+            .find(|&&jb| applies.iter().any(|obs| obs.basis == jb))
+    {
+        applies.retain(|obs| obs.basis == jur_basis);
+    }
+
+    if has_multiple_bases(&applies) {
+        return Err(CatalogError::AmbiguousMatch {
+            subject: format!("{}:{property:?}", source.record_id),
+            count: applies.len(),
+        });
+    }
+
+    applies.sort_by(|a, b| {
+        a.evidence_id
+            .cmp(&b.evidence_id)
+            .then_with(|| a.jurisdiction.cmp(&b.jurisdiction))
+    });
+
+    let Some(&winner) = applies.first() else {
+        return Err(CatalogError::MissingData {
+            item: format!("property `{property:?}` on record `{}`", source.record_id),
+        });
+    };
+
+    for &other in applies.iter().skip(1) {
+        if !property_values_agree(&winner.value, &other.value) {
+            return Err(CatalogError::ConflictingSources {
+                subject: format!("{}:{property:?}", source.record_id),
+                detail: format!(
+                    "observations `{}` and `{}` disagree under basis `{:?}`",
+                    winner.evidence_id, other.evidence_id, winner.basis
+                ),
+            });
+        }
+    }
+
+    let evidence = source
+        .evidence
+        .get(&winner.evidence_id)
+        .cloned()
+        .ok_or_else(|| CatalogError::MissingData {
+            item: format!(
+                "evidence `{}` for record `{}` in pack `{}`",
+                winner.evidence_id, source.record_id, source.pack_id
+            ),
+        })?;
+
+    Ok(ResolvedProperty {
+        property: winner.property.clone(),
+        basis: winner.basis,
+        value: winner.value.clone(),
+        applicability: winner.applicability.clone(),
+        evidence,
+        record_id: source.record_id.clone(),
+        record_revision: source.record_revision.clone(),
+        pack_id: source.pack_id.to_owned(),
+    })
+}
+
 fn scope_by_jurisdiction<'a>(
     prop_obs: &[&'a PropertyObservation],
     property: &QuantityKind,
@@ -785,7 +831,7 @@ fn has_multiple_bases(observations: &[&PropertyObservation]) -> bool {
     observations.iter().any(|obs| obs.basis != first.basis)
 }
 
-fn property_values_agree(a: &PropertyValue, b: &PropertyValue) -> bool {
+pub(crate) fn property_values_agree(a: &PropertyValue, b: &PropertyValue) -> bool {
     match (a, b) {
         (PropertyValue::Scalar(ua), PropertyValue::Scalar(ub)) => unit_values_close(ua, ub),
         (PropertyValue::Range { min: a0, max: a1 }, PropertyValue::Range { min: b0, max: b1 }) => {

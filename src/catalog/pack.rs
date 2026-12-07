@@ -645,7 +645,7 @@ pub(crate) fn namespace_covers(owner_ns: &str, record_ns: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('.'))
 }
 
-fn validate_reverse_dns(kind: &str, value: &str) -> CatalogResult<()> {
+pub(crate) fn validate_reverse_dns(kind: &str, value: &str) -> CatalogResult<()> {
     if value.is_empty() {
         return Err(CatalogError::PackValidation {
             pack: value.to_owned(),
