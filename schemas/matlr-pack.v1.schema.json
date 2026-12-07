@@ -93,8 +93,7 @@
       "properties": {
         "major": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 65535
+          "const": 1
         },
         "minor": {
           "type": "integer",
@@ -223,6 +222,7 @@
         },
         "locales": {
           "type": "array",
+          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/LocaleTag"
           }
@@ -503,7 +503,8 @@
       "required": ["default", "translations"],
       "properties": {
         "default": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^(|.*\\S.*)$"
         },
         "translations": {
           "type": "object",
@@ -664,7 +665,9 @@
           "required": ["Custom"],
           "properties": {
             "Custom": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
             }
           }
         }
