@@ -56,4 +56,4 @@ pub use solid::{
     AecProperties, FailureCriterion, HyperelasticLaw, MachinabilitySpec, MaterialCategory,
     MaterialId, OgdenTerm, PbrAppearance, PlasticLaw, SolidMaterial, ThermalProperties,
 };
-pub use tribology::{TribologyKey, TribologyMatrix, TribologyPair};
+pub use tribology::{TribologyEntry, TribologyKey, TribologyMatrix, TribologyPair};
