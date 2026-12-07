@@ -1,6 +1,6 @@
 <div align="center">
 
-# matr
+# matlr
 
 <h3>Engineering materials, fluids, and friction data in pure Rust.</h3>
 
@@ -17,11 +17,14 @@
 </p>
 
 <p>
-  <a href="https://github.com/ml-rust/matr/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/ml-rust/matr/ci.yml?branch=main&label=CI" alt="CI status">
+  <a href="https://github.com/ml-rust/matlr/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/ml-rust/matlr/ci.yml?branch=main&label=CI" alt="CI status">
+  </a>
+  <a href="https://crates.io/crates/matlr">
+    <img src="https://img.shields.io/crates/v/matlr.svg" alt="crates.io">
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/ml-rust/matr" alt="License: Apache-2.0">
+    <img src="https://img.shields.io/github/license/ml-rust/matlr" alt="License: Apache-2.0">
   </a>
   <a href="https://discord.gg/jBhFk9kHPg">
     <img src="https://img.shields.io/discord/1453357769720594543?label=Discord&logo=discord&logoColor=white&color=5865F2" alt="Join the Discord">
@@ -30,7 +33,7 @@
 
 </div>
 
-`matr` gives CAD, FEA, CFD, and BIM tools one reliable source of physical properties so mass, stress, friction, cutting speeds, and visual appearance never disagree.
+`matlr` gives CAD, FEA, CFD, and BIM tools one reliable source of physical properties so mass, stress, friction, cutting speeds, and visual appearance never disagree.
 
 - **Lightweight**: Depends only on `serde` and `thiserror`. Zero GPU or solver dependencies.
 - **Safe & deterministic**: Enforces `unsafe_code = "forbid"`, zero-panic Clippy rules, and deterministic `BTreeMap` lookups.
@@ -49,8 +52,12 @@
 
 ## Quick Start
 
+```sh
+cargo add matlr
+```
+
 ```rust
-use matr::{MaterialId, MaterialRegistry};
+use matlr::{MaterialId, MaterialRegistry};
 
 let registry = MaterialRegistry::with_builtin_presets()?;
 let aluminum = registry.solid(&MaterialId::new("al_6061_t6"))?;
@@ -66,8 +73,8 @@ let brass_on_pla = registry.tribology(
 Requires Rust 1.95 or newer:
 
 ```sh
-git clone https://github.com/ml-rust/matr.git
-cd matr
+git clone https://github.com/ml-rust/matlr.git
+cd matlr
 cargo nextest run
 ```
 

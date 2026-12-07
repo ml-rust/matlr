@@ -1,11 +1,11 @@
 [package]
-name = "matr"
+name = "matlr"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
-repository = "https://github.com/ml-rust/matr"
-description = "Engineering material, fluid, and tribology library for FEM, CFD, calibration, and AEC."
+repository = "https://github.com/ml-rust/matlr"
+description = "Engineering materials, fluids, and surface-friction library for CAD, FEA, CFD, and BIM."
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
