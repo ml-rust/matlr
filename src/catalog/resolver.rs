@@ -1,5 +1,6 @@
 //! Deterministic `BTreeMap`-backed catalog loader, topological dependency resolver, search, and property resolution.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +9,8 @@ use crate::catalog::applicability::{Applicability, ApplicabilityMatch, QueryCont
 use crate::catalog::error::{CatalogError, CatalogResult};
 use crate::catalog::evidence::{EvidenceRecord, PropertyValue, ValueBasis};
 use crate::catalog::identity::{
-    LifecycleState, PackReleaseVersion, ProductForm, QualifiedId, RecordRevision,
+    DesignationRelationship, LifecycleState, PackReleaseVersion, ProductForm, QualifiedId,
+    RecordRevision,
 };
 use crate::catalog::localization::{collect_search_terms, resolve_localized};
 use crate::catalog::pack::{
@@ -75,13 +77,68 @@ pub struct ResolvedProperty {
     pub pack_id: String,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+struct PrecomputedStandard {
+    code: String,
+    organization: String,
+    edition: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct PrecomputedSearchIndex {
+    id: String,
+    slug: String,
+    grade: String,
+    publisher: String,
+    standards: Vec<PrecomputedStandard>,
+    terms: Vec<String>,
+}
+
+impl PrecomputedSearchIndex {
+    fn from_pack_record(pack: &CatalogPack, record: &CatalogRecord) -> Self {
+        let id = normalize_search_text(record.id.as_str());
+        let slug = normalize_search_text(record.id.slug());
+        let grade = normalize_search_text(&record.grade);
+        let publisher = normalize_search_text(&pack.manifest.publisher);
+        let standards = record
+            .standards
+            .iter()
+            .map(|s| PrecomputedStandard {
+                code: normalize_search_text(&s.code),
+                organization: normalize_search_text(&s.organization),
+                edition: s.edition.as_deref().map(normalize_search_text),
+            })
+            .collect();
+        let terms: BTreeSet<String> = collect_search_terms(&record.labels, &record.synonyms)
+            .into_iter()
+            .map(|term| normalize_search_text(&term))
+            .filter(|term| !term.is_empty())
+            .collect();
+        Self {
+            id,
+            slug,
+            grade,
+            publisher,
+            standards,
+            terms: terms.into_iter().collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct IndexedRecord {
+    pack_id: String,
+    record_idx: usize,
+    search: PrecomputedSearchIndex,
+}
+
 /// Deterministic, `BTreeMap`-backed multi-pack material catalog with atomic loading and resolution.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MaterialCatalog {
     packs: BTreeMap<String, CatalogPack>,
     pack_digests: BTreeMap<String, String>,
     namespace_owners: BTreeMap<String, String>,
-    records_index: BTreeMap<QualifiedId, BTreeMap<RecordRevision, (String, usize)>>,
+    records_index: BTreeMap<QualifiedId, BTreeMap<RecordRevision, IndexedRecord>>,
     jurisdictions: BTreeMap<String, JurisdictionProfile>,
 }
 
@@ -128,8 +185,7 @@ impl MaterialCatalog {
                     reason: "duplicate pack_id in load batch".to_owned(),
                 });
             }
-            pack.validate()?;
-            let digest = pack.compute_digest()?;
+            let digest = pack.validate_and_digest()?;
             let _ = incoming.insert(pid, (pack, digest));
         }
 
@@ -162,7 +218,7 @@ impl MaterialCatalog {
         }
 
         let mut staged_namespaces: BTreeMap<String, String> = BTreeMap::new();
-        let mut staged_records: BTreeMap<(QualifiedId, RecordRevision), (String, usize)> =
+        let mut staged_records: BTreeMap<(QualifiedId, RecordRevision), IndexedRecord> =
             BTreeMap::new();
         let mut staged_jurisdictions: BTreeMap<String, JurisdictionProfile> = BTreeMap::new();
 
@@ -211,7 +267,14 @@ impl MaterialCatalog {
                         id: format!("{}@{}", record.id, record.revision),
                     });
                 }
-                let _ = staged_records.insert(key, (pid.clone(), idx));
+                let _ = staged_records.insert(
+                    key,
+                    IndexedRecord {
+                        pack_id: pid.clone(),
+                        record_idx: idx,
+                        search: PrecomputedSearchIndex::from_pack_record(pack, record),
+                    },
+                );
             }
 
             for (code, profile) in &pack.jurisdictions {
@@ -246,8 +309,11 @@ impl MaterialCatalog {
 
     /// Looks up a record by exact `(QualifiedId, RecordRevision)`.
     pub fn get_exact(&self, id: &QualifiedId, revision: &RecordRevision) -> Option<&CatalogRecord> {
-        let (pack_id, idx) = self.records_index.get(id)?.get(revision)?;
-        self.packs.get(pack_id)?.records.get(*idx)
+        let entry = self.records_index.get(id)?.get(revision)?;
+        self.packs
+            .get(&entry.pack_id)?
+            .records
+            .get(entry.record_idx)
     }
 
     /// Looks up the sole revision of a record by `QualifiedId`.
@@ -262,6 +328,12 @@ impl MaterialCatalog {
     ///
     /// Results are ordered deterministically by `(match_tier, id, revision)`.
     pub fn search(&self, query: &CatalogSearchQuery) -> Vec<SearchHit<'_>> {
+        if let Some(ref ctx) = query.context
+            && ctx.validate().is_err()
+        {
+            return Vec::new();
+        }
+
         let needle = query
             .text
             .as_deref()
@@ -272,11 +344,11 @@ impl MaterialCatalog {
         let mut scored: Vec<(u8, SearchHit<'_>)> = Vec::new();
 
         for revisions in self.records_index.values() {
-            for (pack_id, idx) in revisions.values() {
-                let Some(pack) = self.packs.get(pack_id) else {
+            for entry in revisions.values() {
+                let Some(pack) = self.packs.get(&entry.pack_id) else {
                     continue;
                 };
-                let Some(record) = pack.records.get(*idx) else {
+                let Some(record) = pack.records.get(entry.record_idx) else {
                     continue;
                 };
 
@@ -303,7 +375,7 @@ impl MaterialCatalog {
                         continue;
                     }
                 }
-                if !matches_standard_and_publisher(pack, record, &std_query) {
+                if !matches_standard_and_publisher(&entry.search, &std_query) {
                     continue;
                 }
                 if let Some(ref ctx) = query.context
@@ -314,7 +386,7 @@ impl MaterialCatalog {
 
                 let tier = match needle.as_deref() {
                     Some(q) => {
-                        let Some(t) = compute_match_tier(pack, record, q) else {
+                        let Some(t) = compute_match_tier(&entry.search, q) else {
                             continue;
                         };
                         t
@@ -334,7 +406,7 @@ impl MaterialCatalog {
                     SearchHit {
                         record,
                         display_name,
-                        pack_id: pack_id.as_str(),
+                        pack_id: entry.pack_id.as_str(),
                     },
                 ));
             }
@@ -364,6 +436,7 @@ impl MaterialCatalog {
         preferred_basis: Option<ValueBasis>,
         jurisdiction: Option<&str>,
     ) -> CatalogResult<ResolvedProperty> {
+        ctx.validate()?;
         let (pack_id, pack, record) = self.locate_record_with_pack(id, revision)?;
         resolve_observations(
             ObservationSource {
@@ -401,8 +474,12 @@ impl MaterialCatalog {
     pub fn records(&self) -> Vec<&CatalogRecord> {
         let mut out = Vec::new();
         for revisions in self.records_index.values() {
-            for (pack_id, idx) in revisions.values() {
-                if let Some(record) = self.packs.get(pack_id).and_then(|p| p.records.get(*idx)) {
+            for entry in revisions.values() {
+                if let Some(record) = self
+                    .packs
+                    .get(&entry.pack_id)
+                    .and_then(|p| p.records.get(entry.record_idx))
+                {
                     out.push(record);
                 }
             }
@@ -425,12 +502,25 @@ impl MaterialCatalog {
         self.packs.get(pack_id)?.evidence.get(evidence_id)
     }
 
+    /// Returns the cross-references and equivalence relationships declared on `(id, revision)`.
+    ///
+    /// Returns `MissingData` when no matching record exists and `AmbiguousMatch` when `revision`
+    /// is `None` and multiple revisions are loaded for `id`.
+    pub fn relationships_for(
+        &self,
+        id: &QualifiedId,
+        revision: Option<&RecordRevision>,
+    ) -> CatalogResult<&[DesignationRelationship]> {
+        let (_, _, record) = self.locate_record_with_pack(id, revision)?;
+        Ok(&record.relationships)
+    }
+
     pub(crate) fn locate_record_with_pack(
         &self,
         id: &QualifiedId,
         revision: Option<&RecordRevision>,
     ) -> CatalogResult<(&str, &CatalogPack, &CatalogRecord)> {
-        let (pack_id, idx) = match revision {
+        let entry = match revision {
             Some(rev) => self
                 .records_index
                 .get(id)
@@ -460,18 +550,18 @@ impl MaterialCatalog {
 
         let pack = self
             .packs
-            .get(pack_id)
+            .get(&entry.pack_id)
             .ok_or_else(|| CatalogError::MissingData {
-                item: format!("pack `{pack_id}`"),
+                item: format!("pack `{}`", entry.pack_id),
             })?;
-        let record = pack
-            .records
-            .get(*idx)
-            .ok_or_else(|| CatalogError::MissingData {
-                item: format!("catalog record `{id}`"),
-            })?;
+        let record =
+            pack.records
+                .get(entry.record_idx)
+                .ok_or_else(|| CatalogError::MissingData {
+                    item: format!("catalog record `{id}`"),
+                })?;
 
-        Ok((pack_id.as_str(), pack, record))
+        Ok((entry.pack_id.as_str(), pack, record))
     }
 }
 
@@ -660,6 +750,21 @@ pub(crate) struct ObservationSource<'a> {
     pub(crate) evidence: &'a BTreeMap<String, EvidenceRecord>,
 }
 
+fn effective_applicability<'a>(
+    app: &'a Applicability,
+    default_form: Option<&ProductForm>,
+) -> Cow<'a, Applicability> {
+    if app.form.is_none()
+        && let Some(df) = default_form
+    {
+        let mut eff = app.clone();
+        eff.form = Some(df.clone());
+        Cow::Owned(eff)
+    } else {
+        Cow::Borrowed(app)
+    }
+}
+
 pub(crate) fn resolve_observations(
     source: ObservationSource<'_>,
     jurisdictions: &BTreeMap<String, JurisdictionProfile>,
@@ -668,6 +773,8 @@ pub(crate) fn resolve_observations(
     preferred_basis: Option<ValueBasis>,
     jurisdiction: Option<&str>,
 ) -> CatalogResult<ResolvedProperty> {
+    ctx.validate()?;
+
     let prop_obs: Vec<&PropertyObservation> = source
         .observations
         .iter()
@@ -679,23 +786,30 @@ pub(crate) fn resolve_observations(
         });
     }
 
-    let scoped_obs = scope_by_jurisdiction(&prop_obs, property, jurisdiction)?;
+    let candidates: Vec<&PropertyObservation> = match jurisdiction {
+        Some(req_jur) => prop_obs
+            .into_iter()
+            .filter(|obs| obs.jurisdiction.as_deref().is_none_or(|j| j == req_jur))
+            .collect(),
+        None => prop_obs,
+    };
+    if let Some(req_jur) = jurisdiction
+        && candidates.is_empty()
+    {
+        return Err(CatalogError::UnsupportedCondition {
+            condition: format!(
+                "no observation for `{property:?}` applies to jurisdiction `{req_jur}`"
+            ),
+        });
+    }
 
     let mut applies: Vec<&PropertyObservation> = Vec::new();
     let mut missing_fields = BTreeSet::new();
     let mut mismatches = BTreeSet::new();
 
-    for obs in scoped_obs {
-        if obs.applicability.form.is_none()
-            && let Some(default_form) = source.default_form
-            && let Some(ref req_form) = ctx.form
-            && default_form != req_form
-        {
-            let _ = mismatches.insert(format!("form: expected {default_form:?}, got {req_form:?}"));
-            continue;
-        }
-
-        match obs.applicability.evaluate(ctx) {
+    for obs in candidates {
+        let eff_app = effective_applicability(&obs.applicability, source.default_form);
+        match eff_app.evaluate(ctx) {
             ApplicabilityMatch::Applies => applies.push(obs),
             ApplicabilityMatch::MissingContext { missing_fields: mf } => {
                 for field in mf {
@@ -720,6 +834,8 @@ pub(crate) fn resolve_observations(
             condition: mismatches.into_iter().collect::<Vec<_>>().join("; "),
         });
     }
+
+    scope_by_jurisdiction(&mut applies, jurisdiction);
 
     if let Some(pref) = preferred_basis
         && applies.iter().any(|obs| obs.basis == pref)
@@ -784,7 +900,8 @@ pub(crate) fn resolve_observations(
         property: winner.property.clone(),
         basis: winner.basis,
         value: winner.value.clone(),
-        applicability: winner.applicability.clone(),
+        applicability: effective_applicability(&winner.applicability, source.default_form)
+            .into_owned(),
         evidence,
         record_id: source.record_id.clone(),
         record_revision: source.record_revision.clone(),
@@ -792,35 +909,21 @@ pub(crate) fn resolve_observations(
     })
 }
 
-fn scope_by_jurisdiction<'a>(
-    prop_obs: &[&'a PropertyObservation],
-    property: &QuantityKind,
-    jurisdiction: Option<&str>,
-) -> CatalogResult<Vec<&'a PropertyObservation>> {
-    let Some(req_jur) = jurisdiction else {
-        return Ok(prop_obs.to_vec());
-    };
-
-    let mut exact = Vec::new();
-    let mut fallback = Vec::new();
-    for &obs in prop_obs {
-        match obs.jurisdiction.as_deref() {
-            Some(j) if j == req_jur => exact.push(obs),
-            None if exact.is_empty() => fallback.push(obs),
-            _ => {}
+fn scope_by_jurisdiction(applies: &mut Vec<&PropertyObservation>, jurisdiction: Option<&str>) {
+    match jurisdiction {
+        Some(req_jur) => {
+            if applies
+                .iter()
+                .any(|obs| obs.jurisdiction.as_deref() == Some(req_jur))
+            {
+                applies.retain(|obs| obs.jurisdiction.as_deref() == Some(req_jur));
+            }
         }
-    }
-
-    if !exact.is_empty() {
-        Ok(exact)
-    } else if !fallback.is_empty() {
-        Ok(fallback)
-    } else {
-        Err(CatalogError::UnsupportedCondition {
-            condition: format!(
-                "no observation for `{property:?}` applies to jurisdiction `{req_jur}`"
-            ),
-        })
+        None => {
+            if applies.iter().any(|obs| obs.jurisdiction.is_none()) {
+                applies.retain(|obs| obs.jurisdiction.is_none());
+            }
+        }
     }
 }
 
@@ -890,39 +993,30 @@ impl NormalizedStandardQuery {
 }
 
 fn matches_standard_and_publisher(
-    pack: &CatalogPack,
-    record: &CatalogRecord,
+    index: &PrecomputedSearchIndex,
     query: &NormalizedStandardQuery,
 ) -> bool {
     let pub_q = query.publisher.as_deref();
     let des_q = query.designation.as_deref();
     let ed_q = query.edition.as_deref();
 
-    let pack_pub_matches =
-        pub_q.is_some_and(|pq| normalize_search_text(&pack.manifest.publisher) == pq);
+    let pack_pub_matches = pub_q.is_some_and(|pq| index.publisher == pq);
 
     if des_q.is_some() || ed_q.is_some() {
-        return record.standards.iter().any(|std_ref| {
-            let des_ok = des_q.is_none_or(|dq| normalize_search_text(&std_ref.code) == dq);
-            let ed_ok = ed_q.is_none_or(|eq| {
-                std_ref
-                    .edition
-                    .as_deref()
-                    .is_some_and(|ed| normalize_search_text(ed) == eq)
-            });
-            let pub_ok = pub_q.is_none_or(|pq| {
-                pack_pub_matches || normalize_search_text(&std_ref.organization) == pq
-            });
+        return index.standards.iter().any(|std_ref| {
+            let des_ok = des_q.is_none_or(|dq| std_ref.code == dq);
+            let ed_ok = ed_q.is_none_or(|eq| std_ref.edition.as_deref() == Some(eq));
+            let pub_ok = pub_q.is_none_or(|pq| pack_pub_matches || std_ref.organization == pq);
             des_ok && ed_ok && pub_ok
         });
     }
 
     if let Some(pq) = pub_q {
         return pack_pub_matches
-            || record
+            || index
                 .standards
                 .iter()
-                .any(|std_ref| normalize_search_text(&std_ref.organization) == pq);
+                .any(|std_ref| std_ref.organization == pq);
     }
 
     true
@@ -947,49 +1041,32 @@ fn matches_search_context(record: &CatalogRecord, ctx: &QueryContext) -> bool {
     })
 }
 
-fn compute_match_tier(pack: &CatalogPack, record: &CatalogRecord, needle: &str) -> Option<u8> {
-    let id_norm = normalize_search_text(record.id.as_str());
-    let slug_norm = normalize_search_text(record.id.slug());
-    let grade_norm = normalize_search_text(&record.grade);
-
-    if id_norm == needle || slug_norm == needle || grade_norm == needle {
+fn compute_match_tier(index: &PrecomputedSearchIndex, needle: &str) -> Option<u8> {
+    if index.id == needle || index.slug == needle || index.grade == needle {
         return Some(0);
     }
 
-    let localized_terms: Vec<String> = collect_search_terms(&record.labels, &record.synonyms)
-        .into_iter()
-        .map(|term| normalize_search_text(&term))
-        .collect();
-    let std_codes: Vec<String> = record
-        .standards
-        .iter()
-        .map(|s| normalize_search_text(&s.code))
-        .collect();
-
-    if localized_terms.iter().any(|t| t == needle) || std_codes.iter().any(|c| c == needle) {
+    if index.terms.iter().any(|t| t == needle) || index.standards.iter().any(|s| s.code == needle) {
         return Some(1);
     }
 
-    if grade_norm.starts_with(needle)
-        || slug_norm.starts_with(needle)
-        || localized_terms.iter().any(|t| t.starts_with(needle))
-        || std_codes.iter().any(|c| c.starts_with(needle))
+    if index.grade.starts_with(needle)
+        || index.slug.starts_with(needle)
+        || index.terms.iter().any(|t| t.starts_with(needle))
+        || index.standards.iter().any(|s| s.code.starts_with(needle))
     {
         return Some(2);
     }
 
-    let std_orgs_and_eds = record.standards.iter().flat_map(|s| {
-        std::iter::once(normalize_search_text(&s.organization))
-            .chain(s.edition.as_deref().map(normalize_search_text))
-    });
-    let pub_norm = normalize_search_text(&pack.manifest.publisher);
-
-    if id_norm.contains(needle)
-        || grade_norm.contains(needle)
-        || localized_terms.iter().any(|t| t.contains(needle))
-        || std_codes.iter().any(|c| c.contains(needle))
-        || std_orgs_and_eds.into_iter().any(|s| s.contains(needle))
-        || pub_norm.contains(needle)
+    if index.id.contains(needle)
+        || index.grade.contains(needle)
+        || index.terms.iter().any(|t| t.contains(needle))
+        || index.standards.iter().any(|s| {
+            s.code.contains(needle)
+                || s.organization.contains(needle)
+                || s.edition.as_deref().is_some_and(|e| e.contains(needle))
+        })
+        || index.publisher.contains(needle)
     {
         return Some(3);
     }
@@ -1403,7 +1480,7 @@ mod tests {
             min_version: PackReleaseVersion::new(1, 0, 0, None)?,
             max_version: None,
             pinned_version: None,
-            pinned_digest: Some("sha256:0000".to_owned()),
+            pinned_digest: Some(format!("sha256:{}", "0".repeat(64))),
         }])?;
         assert!(matches!(
             catalog.load_pack(bad_dep_digest),
@@ -1843,6 +1920,320 @@ mod tests {
         let id = QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?;
         let record = catalog.get_unique(&id)?;
         assert_eq!(record.extensions, steel.records[0].extensions);
+        Ok(())
+    }
+
+    #[test]
+    fn default_form_inheritance_and_query_context_validation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mpa = UnitSpec::from_symbol("MPa")?;
+        let mut pack = build_aluminum_pack(Vec::new())?;
+        // Clear observation form so it inherits record.form (ProductForm::Plate).
+        pack.records[0].observations[0].applicability.form = None;
+
+        let mut catalog = MaterialCatalog::new();
+        catalog.load_pack(pack)?;
+        let al_id = QualifiedId::new("org.mlrust.aluminum:astm_b209_6061_t6_plate")?;
+
+        // Omitted ctx.form returns MissingContext(["form"]) instead of Applies.
+        assert!(matches!(
+            catalog.resolve_property(
+                &al_id,
+                None,
+                &QuantityKind::YieldStrength,
+                &QueryContext::default(),
+                None,
+                None
+            ),
+            Err(CatalogError::MissingContext { ref fields }) if fields == &vec!["form".to_owned()]
+        ));
+
+        // Mismatched ctx.form returns UnsupportedCondition.
+        let wrong_form = QueryContext {
+            form: Some(ProductForm::Bar),
+            ..QueryContext::default()
+        };
+        assert!(matches!(
+            catalog.resolve_property(
+                &al_id,
+                None,
+                &QuantityKind::YieldStrength,
+                &wrong_form,
+                None,
+                None
+            ),
+            Err(CatalogError::UnsupportedCondition { .. })
+        ));
+
+        // Matching ctx.form resolves and populates ResolvedProperty.applicability.form.
+        let ok_ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            ..QueryContext::default()
+        };
+        let resolved = catalog.resolve_property(
+            &al_id,
+            None,
+            &QuantityKind::YieldStrength,
+            &ok_ctx,
+            None,
+            None,
+        )?;
+        assert_eq!(resolved.applicability.form, Some(ProductForm::Plate));
+        assert_eq!(
+            resolved.value,
+            PropertyValue::Scalar(UnitValue::from_unit(276.0, &mpa, Some(3))?)
+        );
+
+        // Invalid QueryContext is rejected upfront by resolve_property.
+        let bad_ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(-0.01),
+            ..QueryContext::default()
+        };
+        assert!(matches!(
+            catalog.resolve_property(
+                &al_id,
+                None,
+                &QuantityKind::YieldStrength,
+                &bad_ctx,
+                None,
+                None
+            ),
+            Err(CatalogError::UnsupportedCondition { .. })
+        ));
+
+        let bad_temp = QueryContext {
+            form: Some(ProductForm::Plate),
+            temperature_k: Some(f64::NAN),
+            ..QueryContext::default()
+        };
+        assert!(matches!(
+            catalog.resolve_property(
+                &al_id,
+                None,
+                &QuantityKind::YieldStrength,
+                &bad_temp,
+                None,
+                None
+            ),
+            Err(CatalogError::InvalidTemperature { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn jurisdiction_fallback_after_applicability_and_global_preference()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mpa = UnitSpec::from_symbol("MPa")?;
+        let mut pack = build_steel_pack()?;
+        let rec = &mut pack.records[0];
+        rec.observations.clear();
+
+        // Regional EU observation for t <= 16 mm (355 MPa).
+        rec.observations.push(PropertyObservation {
+            property: QuantityKind::YieldStrength,
+            basis: ValueBasis::MinimumGuaranteed,
+            value: PropertyValue::Scalar(UnitValue::from_unit(355.0, &mpa, Some(3))?),
+            applicability: Applicability {
+                form: Some(ProductForm::Plate),
+                thickness_m: Some(Interval::closed(0.0, 0.016)?),
+                ..Applicability::default()
+            },
+            evidence_id: "ev_min".to_owned(),
+            jurisdiction: Some("EU".to_owned()),
+        });
+        // Global fallback observation for all thicknesses up to 40 mm (340 MPa).
+        rec.observations.push(PropertyObservation {
+            property: QuantityKind::YieldStrength,
+            basis: ValueBasis::MinimumGuaranteed,
+            value: PropertyValue::Scalar(UnitValue::from_unit(340.0, &mpa, Some(3))?),
+            applicability: Applicability {
+                form: Some(ProductForm::Plate),
+                thickness_m: Some(Interval::closed(0.0, 0.040)?),
+                ..Applicability::default()
+            },
+            evidence_id: "ev_nom".to_owned(),
+            jurisdiction: None,
+        });
+        // Regional EU override for ElasticModulus vs global baseline.
+        rec.observations.push(PropertyObservation {
+            property: QuantityKind::ElasticModulus,
+            basis: ValueBasis::Nominal,
+            value: PropertyValue::Scalar(UnitValue::from_unit(205_000.0, &mpa, Some(3))?),
+            applicability: Applicability {
+                form: Some(ProductForm::Plate),
+                ..Applicability::default()
+            },
+            evidence_id: "ev_min".to_owned(),
+            jurisdiction: Some("EU".to_owned()),
+        });
+        rec.observations.push(PropertyObservation {
+            property: QuantityKind::ElasticModulus,
+            basis: ValueBasis::Nominal,
+            value: PropertyValue::Scalar(UnitValue::from_unit(210_000.0, &mpa, Some(3))?),
+            applicability: Applicability {
+                form: Some(ProductForm::Plate),
+                ..Applicability::default()
+            },
+            evidence_id: "ev_nom".to_owned(),
+            jurisdiction: None,
+        });
+        // Jurisdiction-only observation (no global None entry).
+        rec.observations.push(PropertyObservation {
+            property: QuantityKind::TensileStrength,
+            basis: ValueBasis::MinimumGuaranteed,
+            value: PropertyValue::Scalar(UnitValue::from_unit(470.0, &mpa, Some(3))?),
+            applicability: Applicability {
+                form: Some(ProductForm::Plate),
+                ..Applicability::default()
+            },
+            evidence_id: "ev_min".to_owned(),
+            jurisdiction: Some("EU".to_owned()),
+        });
+
+        let mut catalog = MaterialCatalog::new();
+        catalog.load_pack(pack)?;
+        let id = QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?;
+
+        // EU at 12 mm matches EU override (355 MPa).
+        let ctx_12 = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.012),
+            ..QueryContext::default()
+        };
+        let eu_12 = catalog.resolve_property(
+            &id,
+            None,
+            &QuantityKind::YieldStrength,
+            &ctx_12,
+            None,
+            Some("EU"),
+        )?;
+        match eu_12.value {
+            PropertyValue::Scalar(uv) => assert!((uv.si_value - 355.0e6).abs() < 1e-3),
+            other => return Err(format!("expected Scalar, got {other:?}").into()),
+        }
+
+        // EU at 25 mm: EU observation does not apply, falls back to global None (340 MPa).
+        let ctx_25 = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.025),
+            ..QueryContext::default()
+        };
+        let eu_25 = catalog.resolve_property(
+            &id,
+            None,
+            &QuantityKind::YieldStrength,
+            &ctx_25,
+            None,
+            Some("EU"),
+        )?;
+        match eu_25.value {
+            PropertyValue::Scalar(uv) => assert!((uv.si_value - 340.0e6).abs() < 1e-3),
+            other => return Err(format!("expected Scalar, got {other:?}").into()),
+        }
+
+        // Global lookup (jurisdiction = None) prefers global None (210 GPa) over EU override (205 GPa).
+        let global_e = catalog.resolve_property(
+            &id,
+            None,
+            &QuantityKind::ElasticModulus,
+            &ctx_12,
+            None,
+            None,
+        )?;
+        match global_e.value {
+            PropertyValue::Scalar(uv) => assert!((uv.si_value - 210_000.0e6).abs() < 1.0),
+            other => return Err(format!("expected Scalar, got {other:?}").into()),
+        }
+
+        // Global lookup on TensileStrength still falls back to Some("EU") when no None exists.
+        let global_ts = catalog.resolve_property(
+            &id,
+            None,
+            &QuantityKind::TensileStrength,
+            &ctx_12,
+            None,
+            None,
+        )?;
+        match global_ts.value {
+            PropertyValue::Scalar(uv) => assert!((uv.si_value - 470.0e6).abs() < 1e-3),
+            other => return Err(format!("expected Scalar, got {other:?}").into()),
+        }
+
+        // Querying another jurisdiction when only Some("EU") exists fails with UnsupportedCondition.
+        assert!(matches!(
+            catalog.resolve_property(
+                &id,
+                None,
+                &QuantityKind::TensileStrength,
+                &ctx_12,
+                None,
+                Some("US"),
+            ),
+            Err(CatalogError::UnsupportedCondition { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn relationships_for_and_precomputed_search() -> Result<(), Box<dyn std::error::Error>> {
+        use crate::catalog::identity::{DesignationRelationship, RelationshipKind};
+
+        let mut steel = build_steel_pack()?;
+        let target_id = QualifiedId::new("org.mlrust.aluminum:astm_b209_6061_t6_plate")?;
+        steel.records[0]
+            .relationships
+            .push(DesignationRelationship {
+                target: target_id.clone(),
+                kind: RelationshipKind::CrossReference,
+                notes: Some("Reference sibling".to_owned()),
+            });
+
+        let mut al = build_aluminum_pack(Vec::new())?;
+        let mut al_rev2 = al.records[0].clone();
+        al_rev2.revision = RecordRevision::new("2023.1")?;
+        al_rev2.relationships.push(DesignationRelationship {
+            target: steel.records[0].id.clone(),
+            kind: RelationshipKind::Equivalent,
+            notes: None,
+        });
+        al.records.push(al_rev2);
+
+        let mut catalog = MaterialCatalog::new();
+        catalog.load_packs([steel, al])?;
+
+        let steel_id = QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?;
+        let rels = catalog.relationships_for(&steel_id, None)?;
+        assert_eq!(rels.len(), 1);
+        assert_eq!(rels[0].target, target_id);
+        assert_eq!(rels[0].kind, RelationshipKind::CrossReference);
+
+        let al_id = QualifiedId::new("org.mlrust.aluminum:astm_b209_6061_t6_plate")?;
+        assert!(matches!(
+            catalog.relationships_for(&al_id, None),
+            Err(CatalogError::AmbiguousMatch { count: 2, .. })
+        ));
+        let rev_2023 = RecordRevision::new("2023.1")?;
+        let rev_rels = catalog.relationships_for(&al_id, Some(&rev_2023))?;
+        assert_eq!(rev_rels.len(), 1);
+        assert_eq!(rev_rels[0].kind, RelationshipKind::Equivalent);
+
+        let missing_id = QualifiedId::new("org.mlrust.steels:missing")?;
+        assert!(matches!(
+            catalog.relationships_for(&missing_id, None),
+            Err(CatalogError::MissingData { .. })
+        ));
+
+        // Precomputed search index matches normalized publisher, edition, and multi-whitespace queries.
+        let hits = catalog.search(&CatalogSearchQuery {
+            text: Some("  FE   510  d2 ".to_owned()),
+            publisher: Some(" ml-rust ".to_owned()),
+            edition: Some(" 2019 ".to_owned()),
+            ..CatalogSearchQuery::default()
+        });
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].record.id, steel_id);
         Ok(())
     }
 }
