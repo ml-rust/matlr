@@ -1,12 +1,13 @@
 //! Catalog error types for identity, units, applicability, evidence, and pack validation.
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// Result alias for catalog operations.
 pub type CatalogResult<T> = std::result::Result<T, CatalogError>;
 
 /// Errors returned by catalog validation, unit conversion, applicability evaluation, and pack loading.
-#[derive(Debug, Clone, PartialEq, Error)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Error)]
 pub enum CatalogError {
     /// Qualified identifier violates `<reverse-dns-namespace>:<slug>` syntax.
     #[error("invalid qualified id `{input}`: {reason}")]
