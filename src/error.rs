@@ -1,8 +1,8 @@
-//! Error types and validation helpers for `matr`.
+//! Error types and validation helpers for `matlr`.
 
 use thiserror::Error;
 
-/// Result alias for `matr` operations.
+/// Result alias for `matlr` operations.
 pub type Result<T> = std::result::Result<T, MatrError>;
 
 /// Errors returned by material construction, validation, and registry operations.

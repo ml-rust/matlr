@@ -9,6 +9,10 @@ readme = "README.md"
 description = "Engineering materials, fluids, and surface-friction library for CAD, FEA, CFD, 3D printing, and BIM."
 keywords = ["materials", "cad", "fea", "cfd", "engineering"]
 categories = ["science", "simulation", "mathematics"]
+exclude = [".agents/", ".claude/", ".github/", ".gitignore"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 default = []

@@ -120,4 +120,5 @@ cargo test --doc --all-features
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Code is licensed under Apache License 2.0. See [LICENSE](LICENSE).
+Bundled catalog packs under `packs/` are dedicated under `CC0-1.0` unless individual source evidence specifies restrictions.
