@@ -1,0 +1,420 @@
+{
+  "manifest": {
+    "pack_id": "org.mlrust.matlr.my-p0",
+    "schema_version": {
+      "major": 1,
+      "minor": 0
+    },
+    "version": {
+      "major": 0,
+      "minor": 1,
+      "patch": 0,
+      "pre": null
+    },
+    "publisher": "ML-Rust",
+    "namespaces": [
+      "org.mlrust.matlr.my"
+    ],
+    "jurisdictions": [
+      "MY"
+    ],
+    "locales": [
+      "en",
+      "ms-MY"
+    ],
+    "default_locale": "en",
+    "data_license": "CC0-1.0",
+    "dependencies": [],
+    "digest": null,
+    "description": "Malaysian P0 engineering material catalog covering MS 146:2014 reinforcing steel and MS EN 206:2016 concrete with Malaysia National Annex jurisdiction metadata."
+  },
+  "evidence": {
+    "ev_s08_ms146_2014": {
+      "source_id": "s08_mysol_ms_146_2014_preview",
+      "standard": {
+        "organization": "Department of Standards Malaysia",
+        "code": "MS 146",
+        "edition": "2014",
+        "clause": "Public listing and preview",
+        "role": "Normative"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://mysol.jsm.gov.my/preview-file/eyJpdiI6IkdpY3VDSTNwL2NOSUpad25kTlNwcnc9PSIsInZhbHVlIjoic1l1RU9EaG9QWFpHV2pveCtnTVlhQT09IiwibWFjIjoiOTg3M2ExNDVkZGEzY2E1Y2Q4MGM4MmNkNmE1MGRmMzEyOGNiMWM2OGY5MjEwMjAxYmQ1Y2YyY2Y4OTgzYjA1MiJ9",
+      "notes": "Standards Malaysia MySOL public listing and preview for MS 146:2014 weldable reinforcing steel (B500A, B500B, B500C). Obtain authorized standard text before publishing numerical limits."
+    },
+    "ev_s05_ms_en206_2016": {
+      "source_id": "s05_mysol_ms_en_206_2016_preview",
+      "standard": {
+        "organization": "Department of Standards Malaysia",
+        "code": "MS EN 206",
+        "edition": "2016",
+        "clause": "Public preview, p. 7",
+        "role": "Normative"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://mysol.jsm.gov.my/getPdfFileForAdmin/eyJpdiI6IlUwMHloM1hOcFFNeHRzczVHTlIrQ3c9PSIsInZhbHVlIjoiUldNT2pzWW91RWU4YWhFN01kUXVCdz09IiwibWFjIjoiYjU5NDhjNDczOWJlOGVjNDI3YTlhMGQ0NmZmODI0NjQ1MWJkOTVmZmQ2YzljZGE3NWEzNWE2NDQ1M2RhNDBlMCJ9#page=7",
+      "notes": "Standards Malaysia MySOL public preview for MS EN 206:2016 concrete specification."
+    },
+    "ev_s06_ms_en1992_na_2010": {
+      "source_id": "s06_mysol_ms_en_1992_1_1_na_2010",
+      "standard": {
+        "organization": "Department of Standards Malaysia",
+        "code": "MS EN 1992-1-1",
+        "edition": "2010",
+        "clause": "Malaysia National Annex",
+        "role": "Reference"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://mysol.jsm.gov.my/preview-file/eyJpdiI6Im54dXo4bmZxYzFKUHh2OHRvOHZRVlE9PSIsInZhbHVlIjoicHVHOTNSc1dWL2gxaXpEeDQyOUdvUT09IiwibWFjIjoiNWE2NDI2NGZlY2U1ODg5MGY3ZDc1MWQzNWNjZmE0YzEwNjBhYjMxZGY0YWQyZjU2M2QxYjljNTQxNWMxNjAwYSJ9",
+      "notes": "Standards Malaysia MySOL listing for Malaysia National Annex to MS EN 1992-1-1:2010 for general concrete building design."
+    },
+    "ev_s07_ms523_3_2017": {
+      "source_id": "s07_mysol_ms_523_3_2017_preview",
+      "standard": {
+        "organization": "Department of Standards Malaysia",
+        "code": "MS 523-3",
+        "edition": "2017",
+        "clause": "Public preview, p. 6",
+        "role": "Reference"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://mysol.jsm.gov.my/getPdfFileForAdmin/eyJpdiI6IlNvMS9oVWhoUEVBS0VsOU9vd1AvVmc9PSIsInZhbHVlIjoiVjFMcTJ5cHViRTE5V1V5L1JYdldKZz09IiwibWFjIjoiMGRhNDE2MTM1MjNmNjJlZjc4OTFjMWE0ZTA5MmY5ZTg4N2FkYWJiODk1MWM4ODY0YTU0ZGI0Mjc4ZTcyNWNmYyJ9#page=6",
+      "notes": "Standards Malaysia MySOL public preview for MS 523-3:2017 constituent materials and concrete."
+    }
+  },
+  "extension_defs": {},
+  "jurisdictions": {
+    "MY": {
+      "code": "MY",
+      "name": "Malaysia (Standards Malaysia / MS EN Eurocodes)",
+      "preferred_basis": [
+        "MinimumGuaranteed",
+        "Nominal"
+      ],
+      "required_standards": [
+        "MS 146:2014",
+        "MS EN 206:2016",
+        "MS EN 1992-1-1:2010 Malaysia National Annex",
+        "MS 523-3:2017"
+      ],
+      "default_unit_system": "SI"
+    }
+  },
+  "records": [
+    {
+      "id": "org.mlrust.matlr.my:ms146_b500a_bar",
+      "revision": "2014.1",
+      "grade": "B500A",
+      "category": "Metal",
+      "form": "Bar",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Reinforcing Steel Bar B500A (MS 146:2014)",
+        "translations": {
+          "en": "Reinforcing Steel Bar B500A (MS 146:2014)",
+          "ms-MY": "Keluli Tetulang Bar B500A (MS 146:2014)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "B500A",
+          "MS 146 B500A",
+          "MS 146:2014 B500A"
+        ],
+        "translations": {
+          "en": [
+            "weldable reinforcing steel B500A",
+            "rebar B500A"
+          ],
+          "ms-MY": [
+            "keluli tetulang",
+            "besi tetulang B500A"
+          ]
+        }
+      },
+      "standards": [
+        {
+          "organization": "Department of Standards Malaysia",
+          "code": "MS 146",
+          "edition": "2014",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Bar",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s08_ms146_2014",
+          "jurisdiction": "MY"
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.my:ms146_b500b_bar",
+      "revision": "2014.1",
+      "grade": "B500B",
+      "category": "Metal",
+      "form": "Bar",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Reinforcing Steel Bar B500B (MS 146:2014)",
+        "translations": {
+          "en": "Reinforcing Steel Bar B500B (MS 146:2014)",
+          "ms-MY": "Keluli Tetulang Bar B500B (MS 146:2014)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "B500B",
+          "MS 146 B500B",
+          "MS 146:2014 B500B"
+        ],
+        "translations": {
+          "en": [
+            "weldable reinforcing steel B500B",
+            "rebar B500B"
+          ],
+          "ms-MY": [
+            "keluli tetulang",
+            "besi tetulang B500B"
+          ]
+        }
+      },
+      "standards": [
+        {
+          "organization": "Department of Standards Malaysia",
+          "code": "MS 146",
+          "edition": "2014",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Bar",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s08_ms146_2014",
+          "jurisdiction": "MY"
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.my:ms146_b500c_bar",
+      "revision": "2014.1",
+      "grade": "B500C",
+      "category": "Metal",
+      "form": "Bar",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Reinforcing Steel Bar B500C (MS 146:2014)",
+        "translations": {
+          "en": "Reinforcing Steel Bar B500C (MS 146:2014)",
+          "ms-MY": "Keluli Tetulang Bar B500C (MS 146:2014)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "B500C",
+          "MS 146 B500C",
+          "MS 146:2014 B500C"
+        ],
+        "translations": {
+          "en": [
+            "weldable reinforcing steel B500C",
+            "rebar B500C"
+          ],
+          "ms-MY": [
+            "keluli tetulang",
+            "besi tetulang B500C"
+          ]
+        }
+      },
+      "standards": [
+        {
+          "organization": "Department of Standards Malaysia",
+          "code": "MS 146",
+          "edition": "2014",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Bar",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s08_ms146_2014",
+          "jurisdiction": "MY"
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.my:ms_en206_c30_37",
+      "revision": "2016.1",
+      "grade": "C30/37",
+      "category": "AecBim",
+      "form": "MoldedOrCast",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Normal-Weight Concrete C30/37 (MS EN 206:2016)",
+        "translations": {
+          "en": "Normal-Weight Concrete C30/37 (MS EN 206:2016)",
+          "ms-MY": "Konkrit Berat Normal C30/37 (MS EN 206:2016)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "C30/37",
+          "C30-37",
+          "MS EN 206 C30/37"
+        ],
+        "translations": {
+          "en": [
+            "structural concrete C30/37"
+          ],
+          "ms-MY": [
+            "konkrit struktur C30/37"
+          ]
+        }
+      },
+      "standards": [
+        {
+          "organization": "Department of Standards Malaysia",
+          "code": "MS EN 206",
+          "edition": "2016",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Department of Standards Malaysia",
+          "code": "MS EN 1992-1-1",
+          "edition": "2010",
+          "clause": "Malaysia National Annex",
+          "role": "Reference"
+        },
+        {
+          "organization": "Department of Standards Malaysia",
+          "code": "MS 523-3",
+          "edition": "2017",
+          "clause": null,
+          "role": "Reference"
+        }
+      ],
+      "relationships": [
+        {
+          "target": "org.mlrust.matlr.intl:concrete_class_c30_37",
+          "kind": "CrossReference",
+          "notes": "Malaysian concrete specification scoped under MS EN 206:2016, MS 523-3:2017, and the Malaysia National Annex to MS EN 1992-1-1:2010."
+        }
+      ],
+      "observations": [
+        {
+          "property": "CompressiveStrengthCylinder",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s05_ms_en206_2016",
+          "jurisdiction": "MY"
+        },
+        {
+          "property": "CompressiveStrengthCube",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s05_ms_en206_2016",
+          "jurisdiction": "MY"
+        }
+      ],
+      "extensions": {}
+    }
+  ]
+}

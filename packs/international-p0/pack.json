@@ -1,0 +1,2211 @@
+{
+  "manifest": {
+    "pack_id": "org.mlrust.matlr.intl-p0",
+    "schema_version": {
+      "major": 1,
+      "minor": 0
+    },
+    "version": {
+      "major": 0,
+      "minor": 1,
+      "patch": 0,
+      "pre": null
+    },
+    "publisher": "ML-Rust",
+    "namespaces": [
+      "org.mlrust.matlr.intl"
+    ],
+    "jurisdictions": [
+      "EU",
+      "US"
+    ],
+    "locales": [
+      "en"
+    ],
+    "default_locale": "en",
+    "data_license": "CC0-1.0",
+    "dependencies": [],
+    "digest": null,
+    "description": "International P0 engineering material catalog covering EN 10025-2, ASTM A36/A36M, EN 206 concrete, ASTM B209/B209M and ASTM B221 aluminium, and ASTM A240/A240M stainless steel."
+  },
+  "evidence": {
+    "ev_s01_en10025_2_preview": {
+      "source_id": "s01_sist_en_10025_2_2019_preview",
+      "standard": {
+        "organization": "CEN",
+        "code": "EN 10025-2",
+        "edition": "2019",
+        "clause": "§4.1.2 (public preview)",
+        "role": "Designation"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://cdn.standards.iteh.ai/samples/33983/c2815df48363416499897e1606a64846/SIST-EN-10025-2-2019.pdf#page=11",
+      "notes": "Public preview establishing EN 10025-2:2019 designations and scope. Normative numerical tables require an authorized copy."
+    },
+    "ev_s02_stahlwerk_s355_yield": {
+      "source_id": "s02_stahlwerk_thueringen_catalog",
+      "standard": {
+        "organization": "CEN",
+        "code": "EN 10025-2",
+        "edition": "2019",
+        "clause": "Structural-steel table, p. 42",
+        "role": "Reference"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "StandardExcerpt",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://www.stahlwerk-thueringen.eu/files/1439F9EE164/Produktkatalog_.pdf#page=42",
+      "notes": "Public producer catalog structural-steel table reporting S355 yield strength 355 MPa (t <= 16 mm) and 345 MPa (16 mm < t <= 40 mm)."
+    },
+    "ev_steel_isotropic_nominal": {
+      "source_id": "structural_steel_isotropic_nominal",
+      "standard": {
+        "organization": "CEN",
+        "code": "EN 10025-2",
+        "edition": "2019",
+        "clause": null,
+        "role": "Reference"
+      },
+      "basis": "Nominal",
+      "redistribution": "Open",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://cdn.standards.iteh.ai/samples/33983/c2815df48363416499897e1606a64846/SIST-EN-10025-2-2019.pdf#page=11",
+      "notes": "Nominal structural-steel isotropic elastic modulus (210 GPa), Poisson ratio (0.3), and density (7850 kg/m3)."
+    },
+    "ev_s03_astm_a36_scope": {
+      "source_id": "s03_astm_a36_scope",
+      "standard": {
+        "organization": "ASTM",
+        "code": "ASTM A36/A36M",
+        "edition": null,
+        "clause": "Public scope cross-reference",
+        "role": "Designation"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://store.astm.org/a0709_a0709m-17e01.html",
+      "notes": "ASTM A709 public scope cross-referencing ASTM A36/A36M. Obtain the governing ASTM A36/A36M edition before populating numerical limits."
+    },
+    "ev_s04_bs_en206_scope": {
+      "source_id": "s04_bs_en_206_1_2026_scope",
+      "standard": {
+        "organization": "BSI",
+        "code": "BS EN 206-1",
+        "edition": "2026",
+        "clause": "Public product listing",
+        "role": "Designation"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://knowledge.bsigroup.com/products/concrete-specification-performance-production-and-conformity-performance-requirements-factory-production-control-and-assessment-criteria-for-individual-values",
+      "notes": "BS EN 206-1:2026 concrete performance scope. Full normative tables require an authorized copy."
+    },
+    "ev_s14_concise_ec2_c30_37": {
+      "source_id": "s14_concise_ec2_table_3_1",
+      "standard": {
+        "organization": "The Concrete Centre",
+        "code": "Concise Eurocode 2",
+        "edition": null,
+        "clause": "Table 3.1, p. 17",
+        "role": "Reference"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "StandardExcerpt",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://www.concretecentre.com/TCC/media/TCCMediaLibrary/Events/Online%20course/CCIP_Concise_EC2.pdf#page=17",
+      "notes": "Historical UK Eurocode 2 worked guidance reporting characteristic cylinder strength (30 MPa) and characteristic cube strength (37 MPa) for C30/37."
+    },
+    "ev_s09_astm_b209_scope": {
+      "source_id": "s09_astm_b209_b209m_21a_scope",
+      "standard": {
+        "organization": "ASTM",
+        "code": "ASTM B209/B209M",
+        "edition": "21a",
+        "clause": "Public scope",
+        "role": "Designation"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://store.astm.org/b0209_b0209m-21a.html",
+      "notes": "ASTM B209/B209M-21a scope for aluminium sheet and plate. Specification limits require an authorized copy."
+    },
+    "ev_s10_astm_b221_scope": {
+      "source_id": "s10_astm_b221_21_scope",
+      "standard": {
+        "organization": "ASTM",
+        "code": "ASTM B221",
+        "edition": "21",
+        "clause": "Public scope",
+        "role": "Designation"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://store.astm.org/standards/b221",
+      "notes": "ASTM B221-21 scope for aluminium extrusions (distinct from metric ASTM B221M)."
+    },
+    "ev_s11_hydro_6061_physical": {
+      "source_id": "s11_hydro_2019_alloy_6061_datasheet",
+      "standard": {
+        "organization": "Hydro",
+        "code": "Alloy 6061 Extruded Data Sheet",
+        "edition": "2019",
+        "clause": "p. 2",
+        "role": "Reference"
+      },
+      "basis": "Nominal",
+      "redistribution": "StandardExcerpt",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://www.hydro.com/globalassets/01-products--services/extruded-profiles/americas/ena-resources/alloy-data-sheets/hydro_2019_data_sheet_6061.pdf#page=2",
+      "notes": "Hydro 2019 Alloy 6061 extrusion datasheet reporting elastic modulus 68.9 GPa, density 2700 kg/m3, and Poisson ratio 0.33."
+    },
+    "ev_s12_astm_a240_scope": {
+      "source_id": "s12_astm_a240_a240m_26_scope",
+      "standard": {
+        "organization": "ASTM",
+        "code": "ASTM A240/A240M",
+        "edition": "26",
+        "clause": "Public scope",
+        "role": "Designation"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://store.astm.org/a0240_a0240m-26.html",
+      "notes": "ASTM A240/A240M-26 public scope for stainless steel plate, sheet, and strip. Mechanical tables require an authorized copy."
+    },
+    "ev_s13_outokumpu_supra": {
+      "source_id": "s13_outokumpu_supra_datasheet",
+      "standard": {
+        "organization": "Outokumpu",
+        "code": "Supra Range Datasheet",
+        "edition": null,
+        "clause": "Table 6, p. 7",
+        "role": "Reference"
+      },
+      "basis": "MinimumGuaranteed",
+      "redistribution": "Restricted",
+      "sample_count": null,
+      "test_method": null,
+      "citation": "https://otke-cdn.outokumpu.com/-/media/files/products/supra/outokumpu-supra-range-datasheet.pdf?hash=F78840B89D9296781E92B0A610A1E9B9&modified=20221122121441&revision=34cf75de-9c70-4dd1-acb8-a6addfa75ffe#page=7",
+      "notes": "Outokumpu Supra datasheet ASTM A240 Table 6 distinguishing Type 316 and Type 316L (UNS S31603) flat stock."
+    }
+  },
+  "extension_defs": {},
+  "jurisdictions": {
+    "EU": {
+      "code": "EU",
+      "name": "European Union (CEN / Eurocode)",
+      "preferred_basis": [
+        "MinimumGuaranteed",
+        "Nominal"
+      ],
+      "required_standards": [
+        "EN 10025-2",
+        "EN 206"
+      ],
+      "default_unit_system": "SI"
+    },
+    "US": {
+      "code": "US",
+      "name": "United States (ASTM)",
+      "preferred_basis": [
+        "MinimumGuaranteed",
+        "Nominal"
+      ],
+      "required_standards": [
+        "ASTM A36/A36M",
+        "ASTM B209/B209M",
+        "ASTM B221",
+        "ASTM A240/A240M"
+      ],
+      "default_unit_system": "US_Customary"
+    }
+  },
+  "records": [
+    {
+      "id": "org.mlrust.matlr.intl:en10025_2_s235jr_plate",
+      "revision": "2019.1",
+      "grade": "S235JR",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Structural Steel S235JR Plate (EN 10025-2:2019)",
+        "translations": {
+          "en": "Structural Steel S235JR Plate (EN 10025-2:2019)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "S235JR",
+          "EN 10025-2 S235JR",
+          "S235JR plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "CEN",
+          "code": "EN 10025-2",
+          "edition": "2019",
+          "clause": "§4.1.2 (public preview)",
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s01_en10025_2_preview",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:en10025_2_s275jr_plate",
+      "revision": "2019.1",
+      "grade": "S275JR",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Structural Steel S275JR Plate (EN 10025-2:2019)",
+        "translations": {
+          "en": "Structural Steel S275JR Plate (EN 10025-2:2019)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "S275JR",
+          "EN 10025-2 S275JR",
+          "S275JR plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "CEN",
+          "code": "EN 10025-2",
+          "edition": "2019",
+          "clause": "§4.1.2 (public preview)",
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s01_en10025_2_preview",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:en10025_2_s355jr_plate",
+      "revision": "2019.1",
+      "grade": "S355JR",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Structural Steel S355JR Plate (EN 10025-2:2019)",
+        "translations": {
+          "en": "Structural Steel S355JR Plate (EN 10025-2:2019)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "S355JR",
+          "EN 10025-2 S355JR",
+          "S355JR plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "CEN",
+          "code": "EN 10025-2",
+          "edition": "2019",
+          "clause": "§4.1.2 (public preview)",
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s01_en10025_2_preview",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:en10025_2_s355j2_plate",
+      "revision": "2019.1",
+      "grade": "S355J2",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "SolverReady",
+      "labels": {
+        "default": "Structural Steel S355J2 Plate (EN 10025-2:2019)",
+        "translations": {
+          "en": "Structural Steel S355J2 Plate (EN 10025-2:2019)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "S355J2",
+          "EN 10025-2 S355J2",
+          "S355J2 plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "CEN",
+          "code": "EN 10025-2",
+          "edition": "2019",
+          "clause": "§4.1.2 (public preview)",
+          "role": "Normative"
+        },
+        {
+          "organization": "Stahlwerk Thueringen",
+          "code": "Produktkatalog Structural Steel",
+          "edition": null,
+          "clause": "p. 42",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": {
+            "Scalar": {
+              "si_value": 355000000.0,
+              "original_value": 355.0,
+              "original_unit": "MPa",
+              "precision_digits": 3
+            }
+          },
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": {
+              "lower": {
+                "Exclusive": 0.0
+              },
+              "upper": {
+                "Inclusive": 0.016
+              }
+            },
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s02_stahlwerk_s355_yield",
+          "jurisdiction": null
+        },
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": {
+            "Scalar": {
+              "si_value": 345000000.0,
+              "original_value": 345.0,
+              "original_unit": "MPa",
+              "precision_digits": 3
+            }
+          },
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": {
+              "lower": {
+                "Exclusive": 0.016
+              },
+              "upper": {
+                "Inclusive": 0.04
+              }
+            },
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s02_stahlwerk_s355_yield",
+          "jurisdiction": null
+        },
+        {
+          "property": "ElasticModulus",
+          "basis": "Nominal",
+          "value": {
+            "Scalar": {
+              "si_value": 210000000000.0,
+              "original_value": 210.0,
+              "original_unit": "GPa",
+              "precision_digits": 3
+            }
+          },
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_steel_isotropic_nominal",
+          "jurisdiction": null
+        },
+        {
+          "property": "PoissonRatio",
+          "basis": "Nominal",
+          "value": {
+            "Scalar": {
+              "si_value": 0.3,
+              "original_value": 0.3,
+              "original_unit": "1",
+              "precision_digits": 1
+            }
+          },
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_steel_isotropic_nominal",
+          "jurisdiction": null
+        },
+        {
+          "property": "Density",
+          "basis": "Nominal",
+          "value": {
+            "Scalar": {
+              "si_value": 7850.0,
+              "original_value": 7850.0,
+              "original_unit": "kg/m3",
+              "precision_digits": 3
+            }
+          },
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_steel_isotropic_nominal",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:en10025_2_s235jr_rolled_section",
+      "revision": "2019.1",
+      "grade": "S235JR",
+      "category": "Metal",
+      "form": "Section",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Structural Steel S235JR Rolled Section (EN 10025-2:2019)",
+        "translations": {
+          "en": "Structural Steel S235JR Rolled Section (EN 10025-2:2019)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "S235JR",
+          "EN 10025-2 S235JR",
+          "S235JR section"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "CEN",
+          "code": "EN 10025-2",
+          "edition": "2019",
+          "clause": "§4.1.2 (public preview)",
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Section",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s01_en10025_2_preview",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:en10025_2_s275jr_rolled_section",
+      "revision": "2019.1",
+      "grade": "S275JR",
+      "category": "Metal",
+      "form": "Section",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Structural Steel S275JR Rolled Section (EN 10025-2:2019)",
+        "translations": {
+          "en": "Structural Steel S275JR Rolled Section (EN 10025-2:2019)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "S275JR",
+          "EN 10025-2 S275JR",
+          "S275JR section"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "CEN",
+          "code": "EN 10025-2",
+          "edition": "2019",
+          "clause": "§4.1.2 (public preview)",
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Section",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s01_en10025_2_preview",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:en10025_2_s355jr_rolled_section",
+      "revision": "2019.1",
+      "grade": "S355JR",
+      "category": "Metal",
+      "form": "Section",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Structural Steel S355JR Rolled Section (EN 10025-2:2019)",
+        "translations": {
+          "en": "Structural Steel S355JR Rolled Section (EN 10025-2:2019)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "S355JR",
+          "EN 10025-2 S355JR",
+          "S355JR section"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "CEN",
+          "code": "EN 10025-2",
+          "edition": "2019",
+          "clause": "§4.1.2 (public preview)",
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Section",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s01_en10025_2_preview",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:en10025_2_s355j2_rolled_section",
+      "revision": "2019.1",
+      "grade": "S355J2",
+      "category": "Metal",
+      "form": "Section",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Structural Steel S355J2 Rolled Section (EN 10025-2:2019)",
+        "translations": {
+          "en": "Structural Steel S355J2 Rolled Section (EN 10025-2:2019)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "S355J2",
+          "EN 10025-2 S355J2",
+          "S355J2 section"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "CEN",
+          "code": "EN 10025-2",
+          "edition": "2019",
+          "clause": "§4.1.2 (public preview)",
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Section",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s01_en10025_2_preview",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a36_plate",
+      "revision": "1",
+      "grade": "A36",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Carbon Structural Steel A36 Plate (ASTM A36/A36M)",
+        "translations": {
+          "en": "Carbon Structural Steel A36 Plate (ASTM A36/A36M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "A36",
+          "ASTM A36",
+          "ASTM A36/A36M"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A36/A36M",
+          "edition": null,
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s03_astm_a36_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:concrete_class_c20_25",
+      "revision": "2026.1",
+      "grade": "C20/25",
+      "category": "AecBim",
+      "form": "MoldedOrCast",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Normal-Weight Concrete C20/25 (EN 206)",
+        "translations": {
+          "en": "Normal-Weight Concrete C20/25 (EN 206)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "C20/25",
+          "C20-25",
+          "EN 206 C20/25"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "BSI",
+          "code": "BS EN 206-1",
+          "edition": "2026",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "CompressiveStrengthCylinder",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        },
+        {
+          "property": "CompressiveStrengthCube",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:concrete_class_c25_30",
+      "revision": "2026.1",
+      "grade": "C25/30",
+      "category": "AecBim",
+      "form": "MoldedOrCast",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Normal-Weight Concrete C25/30 (EN 206)",
+        "translations": {
+          "en": "Normal-Weight Concrete C25/30 (EN 206)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "C25/30",
+          "C25-30",
+          "EN 206 C25/30"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "BSI",
+          "code": "BS EN 206-1",
+          "edition": "2026",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "CompressiveStrengthCylinder",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        },
+        {
+          "property": "CompressiveStrengthCube",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:concrete_class_c30_37",
+      "revision": "2026.1",
+      "grade": "C30/37",
+      "category": "AecBim",
+      "form": "MoldedOrCast",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Normal-Weight Concrete C30/37 (EN 206)",
+        "translations": {
+          "en": "Normal-Weight Concrete C30/37 (EN 206)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "C30/37",
+          "C30-37",
+          "EN 206 C30/37"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "BSI",
+          "code": "BS EN 206-1",
+          "edition": "2026",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "The Concrete Centre",
+          "code": "Concise Eurocode 2",
+          "edition": null,
+          "clause": "Table 3.1, p. 17",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "CompressiveStrengthCylinder",
+          "basis": "MinimumGuaranteed",
+          "value": {
+            "Scalar": {
+              "si_value": 30000000.0,
+              "original_value": 30.0,
+              "original_unit": "MPa",
+              "precision_digits": 2
+            }
+          },
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s14_concise_ec2_c30_37",
+          "jurisdiction": null
+        },
+        {
+          "property": "CompressiveStrengthCube",
+          "basis": "MinimumGuaranteed",
+          "value": {
+            "Scalar": {
+              "si_value": 37000000.0,
+              "original_value": 37.0,
+              "original_unit": "MPa",
+              "precision_digits": 2
+            }
+          },
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s14_concise_ec2_c30_37",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:concrete_class_c35_45",
+      "revision": "2026.1",
+      "grade": "C35/45",
+      "category": "AecBim",
+      "form": "MoldedOrCast",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Normal-Weight Concrete C35/45 (EN 206)",
+        "translations": {
+          "en": "Normal-Weight Concrete C35/45 (EN 206)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "C35/45",
+          "C35-45",
+          "EN 206 C35/45"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "BSI",
+          "code": "BS EN 206-1",
+          "edition": "2026",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "CompressiveStrengthCylinder",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        },
+        {
+          "property": "CompressiveStrengthCube",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:concrete_class_c40_50",
+      "revision": "2026.1",
+      "grade": "C40/50",
+      "category": "AecBim",
+      "form": "MoldedOrCast",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Normal-Weight Concrete C40/50 (EN 206)",
+        "translations": {
+          "en": "Normal-Weight Concrete C40/50 (EN 206)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "C40/50",
+          "C40-50",
+          "EN 206 C40/50"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "BSI",
+          "code": "BS EN 206-1",
+          "edition": "2026",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "CompressiveStrengthCylinder",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        },
+        {
+          "property": "CompressiveStrengthCube",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:concrete_class_c45_55",
+      "revision": "2026.1",
+      "grade": "C45/55",
+      "category": "AecBim",
+      "form": "MoldedOrCast",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Normal-Weight Concrete C45/55 (EN 206)",
+        "translations": {
+          "en": "Normal-Weight Concrete C45/55 (EN 206)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "C45/55",
+          "C45-55",
+          "EN 206 C45/55"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "BSI",
+          "code": "BS EN 206-1",
+          "edition": "2026",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "CompressiveStrengthCylinder",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        },
+        {
+          "property": "CompressiveStrengthCube",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:concrete_class_c50_60",
+      "revision": "2026.1",
+      "grade": "C50/60",
+      "category": "AecBim",
+      "form": "MoldedOrCast",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Normal-Weight Concrete C50/60 (EN 206)",
+        "translations": {
+          "en": "Normal-Weight Concrete C50/60 (EN 206)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "C50/60",
+          "C50-60",
+          "EN 206 C50/60"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "BSI",
+          "code": "BS EN 206-1",
+          "edition": "2026",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "CompressiveStrengthCylinder",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        },
+        {
+          "property": "CompressiveStrengthCube",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "MoldedOrCast",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s04_bs_en206_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_b209_6061_t6_sheet",
+      "revision": "2021a.1",
+      "grade": "6061-T6",
+      "category": "Metal",
+      "form": "Sheet",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Aluminium Alloy 6061-T6 Sheet (ASTM B209/B209M)",
+        "translations": {
+          "en": "Aluminium Alloy 6061-T6 Sheet (ASTM B209/B209M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "6061-T6",
+          "ASTM B209 6061-T6 sheet",
+          "B209M 6061-T6 sheet"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM B209/B209M",
+          "edition": "21a",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Sheet",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s09_astm_b209_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_b209_6061_t6_plate",
+      "revision": "2021a.1",
+      "grade": "6061-T6",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Aluminium Alloy 6061-T6 Plate (ASTM B209/B209M)",
+        "translations": {
+          "en": "Aluminium Alloy 6061-T6 Plate (ASTM B209/B209M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "6061-T6",
+          "ASTM B209 6061-T6 plate",
+          "B209M 6061-T6 plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM B209/B209M",
+          "edition": "21a",
+          "clause": null,
+          "role": "Normative"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s09_astm_b209_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_b221_6061_t6_extrusion",
+      "revision": "2021.1",
+      "grade": "6061-T6",
+      "category": "Metal",
+      "form": "Extrusion",
+      "lifecycle": "SolverReady",
+      "labels": {
+        "default": "Aluminium Alloy 6061-T6 Extrusion (ASTM B221)",
+        "translations": {
+          "en": "Aluminium Alloy 6061-T6 Extrusion (ASTM B221)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "6061-T6",
+          "ASTM B221 6061-T6 extrusion",
+          "Hydro 6061-T6 extrusion"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM B221",
+          "edition": "21",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Hydro",
+          "code": "Alloy 6061 Extruded Data Sheet",
+          "edition": "2019",
+          "clause": "p. 2",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Extrusion",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s10_astm_b221_scope",
+          "jurisdiction": null
+        },
+        {
+          "property": "ElasticModulus",
+          "basis": "Nominal",
+          "value": {
+            "Scalar": {
+              "si_value": 68900000000.0,
+              "original_value": 68.9,
+              "original_unit": "GPa",
+              "precision_digits": 3
+            }
+          },
+          "applicability": {
+            "form": "Extrusion",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s11_hydro_6061_physical",
+          "jurisdiction": null
+        },
+        {
+          "property": "Density",
+          "basis": "Nominal",
+          "value": {
+            "Scalar": {
+              "si_value": 2700.0,
+              "original_value": 2700.0,
+              "original_unit": "kg/m3",
+              "precision_digits": 3
+            }
+          },
+          "applicability": {
+            "form": "Extrusion",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s11_hydro_6061_physical",
+          "jurisdiction": null
+        },
+        {
+          "property": "PoissonRatio",
+          "basis": "Nominal",
+          "value": {
+            "Scalar": {
+              "si_value": 0.33,
+              "original_value": 0.33,
+              "original_unit": "1",
+              "precision_digits": 2
+            }
+          },
+          "applicability": {
+            "form": "Extrusion",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s11_hydro_6061_physical",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a240_304_sheet",
+      "revision": "2026.1",
+      "grade": "304",
+      "category": "Metal",
+      "form": "Sheet",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Stainless Steel Type 304 Sheet (ASTM A240/A240M)",
+        "translations": {
+          "en": "Stainless Steel Type 304 Sheet (ASTM A240/A240M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "304",
+          "Type 304",
+          "ASTM A240 304 sheet"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A240/A240M",
+          "edition": "26",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Outokumpu",
+          "code": "Supra Range Datasheet",
+          "edition": null,
+          "clause": "Table 6, p. 7",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Sheet",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s12_astm_a240_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a240_304l_sheet",
+      "revision": "2026.1",
+      "grade": "304L",
+      "category": "Metal",
+      "form": "Sheet",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Stainless Steel Type 304L Sheet (ASTM A240/A240M)",
+        "translations": {
+          "en": "Stainless Steel Type 304L Sheet (ASTM A240/A240M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "304L",
+          "Type 304L",
+          "ASTM A240 304L sheet"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A240/A240M",
+          "edition": "26",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Outokumpu",
+          "code": "Supra Range Datasheet",
+          "edition": null,
+          "clause": "Table 6, p. 7",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Sheet",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s12_astm_a240_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a240_316_sheet",
+      "revision": "2026.1",
+      "grade": "316",
+      "category": "Metal",
+      "form": "Sheet",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Stainless Steel Type 316 Sheet (ASTM A240/A240M)",
+        "translations": {
+          "en": "Stainless Steel Type 316 Sheet (ASTM A240/A240M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "316",
+          "Type 316",
+          "ASTM A240 316 sheet"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A240/A240M",
+          "edition": "26",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Outokumpu",
+          "code": "Supra Range Datasheet",
+          "edition": null,
+          "clause": "Table 6, p. 7",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Sheet",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s13_outokumpu_supra",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a240_316l_sheet",
+      "revision": "2026.1",
+      "grade": "316L",
+      "category": "Metal",
+      "form": "Sheet",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Stainless Steel Type 316L Sheet (ASTM A240/A240M)",
+        "translations": {
+          "en": "Stainless Steel Type 316L Sheet (ASTM A240/A240M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "316L",
+          "Type 316L",
+          "UNS S31603",
+          "ASTM A240 316L sheet"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A240/A240M",
+          "edition": "26",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Outokumpu",
+          "code": "Supra Range Datasheet",
+          "edition": null,
+          "clause": "Table 6, p. 7",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Sheet",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s13_outokumpu_supra",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a240_304_plate",
+      "revision": "2026.1",
+      "grade": "304",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Stainless Steel Type 304 Plate (ASTM A240/A240M)",
+        "translations": {
+          "en": "Stainless Steel Type 304 Plate (ASTM A240/A240M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "304",
+          "Type 304",
+          "ASTM A240 304 plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A240/A240M",
+          "edition": "26",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Outokumpu",
+          "code": "Supra Range Datasheet",
+          "edition": null,
+          "clause": "Table 6, p. 7",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s12_astm_a240_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a240_304l_plate",
+      "revision": "2026.1",
+      "grade": "304L",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Stainless Steel Type 304L Plate (ASTM A240/A240M)",
+        "translations": {
+          "en": "Stainless Steel Type 304L Plate (ASTM A240/A240M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "304L",
+          "Type 304L",
+          "ASTM A240 304L plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A240/A240M",
+          "edition": "26",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Outokumpu",
+          "code": "Supra Range Datasheet",
+          "edition": null,
+          "clause": "Table 6, p. 7",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s12_astm_a240_scope",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a240_316_plate",
+      "revision": "2026.1",
+      "grade": "316",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Stainless Steel Type 316 Plate (ASTM A240/A240M)",
+        "translations": {
+          "en": "Stainless Steel Type 316 Plate (ASTM A240/A240M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "316",
+          "Type 316",
+          "ASTM A240 316 plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A240/A240M",
+          "edition": "26",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Outokumpu",
+          "code": "Supra Range Datasheet",
+          "edition": null,
+          "clause": "Table 6, p. 7",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s13_outokumpu_supra",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    },
+    {
+      "id": "org.mlrust.matlr.intl:astm_a240_316l_plate",
+      "revision": "2026.1",
+      "grade": "316L",
+      "category": "Metal",
+      "form": "Plate",
+      "lifecycle": "Indexed",
+      "labels": {
+        "default": "Stainless Steel Type 316L Plate (ASTM A240/A240M)",
+        "translations": {
+          "en": "Stainless Steel Type 316L Plate (ASTM A240/A240M)"
+        }
+      },
+      "synonyms": {
+        "default": [
+          "316L",
+          "Type 316L",
+          "UNS S31603",
+          "ASTM A240 316L plate"
+        ],
+        "translations": {}
+      },
+      "standards": [
+        {
+          "organization": "ASTM",
+          "code": "ASTM A240/A240M",
+          "edition": "26",
+          "clause": null,
+          "role": "Normative"
+        },
+        {
+          "organization": "Outokumpu",
+          "code": "Supra Range Datasheet",
+          "edition": null,
+          "clause": "Table 6, p. 7",
+          "role": "Reference"
+        }
+      ],
+      "relationships": [],
+      "observations": [
+        {
+          "property": "YieldStrength",
+          "basis": "MinimumGuaranteed",
+          "value": "Unknown",
+          "applicability": {
+            "form": "Plate",
+            "thickness_m": null,
+            "diameter_m": null,
+            "direction": null,
+            "temperature_k": null,
+            "pressure_pa": null,
+            "moisture_fraction": null,
+            "reference_age_days": null,
+            "specimen_geometry": null,
+            "heat_treatment": null,
+            "manufacturing_process": null,
+            "extra": {}
+          },
+          "evidence_id": "ev_s13_outokumpu_supra",
+          "jurisdiction": null
+        }
+      ],
+      "extensions": {}
+    }
+  ]
+}
