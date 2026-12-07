@@ -4,13 +4,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::applicability::QueryContext;
+use crate::catalog::applicability::{ApplicabilityMatch, QueryContext};
 use crate::catalog::error::{CatalogError, CatalogResult};
 use crate::catalog::evidence::{EvidenceRecord, PropertyValue, ValueBasis};
 use crate::catalog::identity::{
     LifecycleState, PackReleaseVersion, QualifiedId, RecordRevision, SchemaVersion,
 };
-use crate::catalog::pack::{PropertyObservation, namespace_covers, validate_reverse_dns};
+use crate::catalog::pack::{
+    PropertyObservation, namespace_covers, validate_reverse_dns, validate_sha256_digest,
+};
 use crate::catalog::quantity::{QuantityKind, UnitSpec};
 use crate::catalog::resolver::{
     MaterialCatalog, ObservationSource, ResolvedProperty, property_values_agree,
@@ -34,15 +36,14 @@ pub struct PinnedPack {
 }
 
 impl PinnedPack {
-    /// Validates the pinned pack identifier, release version, and digest string.
+    /// Validates the pinned pack identifier, release version, and canonical SHA-256 digest string.
     pub fn validate(&self) -> CatalogResult<()> {
         validate_reverse_dns("pinned pack_id", &self.pack_id)?;
         self.version.validate()?;
-        if self.digest.trim().is_empty() {
-            return Err(CatalogError::MissingData {
-                item: format!("PinnedPack[{}].digest", self.pack_id),
-            });
-        }
+        validate_sha256_digest(
+            &self.digest,
+            &format!("PinnedPack[{}].digest", self.pack_id),
+        )?;
         Ok(())
     }
 }
@@ -61,10 +62,18 @@ pub struct SnapshotPropertyEntry {
 }
 
 impl SnapshotPropertyEntry {
-    /// Validates record identity, unit compatibility, property value, applicability, and evidence.
+    /// Validates query context, record identity, unit compatibility, property value, applicability, and evidence.
     pub fn validate(&self) -> CatalogResult<()> {
+        self.context.validate()?;
         self.resolved.record_id.validate()?;
         self.resolved.record_revision.validate()?;
+        if let QuantityKind::Custom { name, .. } = &self.resolved.property
+            && name.trim().is_empty()
+        {
+            return Err(CatalogError::MissingData {
+                item: "QuantityKind::Custom.name".to_owned(),
+            });
+        }
         if self.resolved.pack_id.trim().is_empty() {
             return Err(CatalogError::MissingData {
                 item: format!(
@@ -191,7 +200,7 @@ pub struct PackDiff {
 }
 
 /// Classification of how a snapshotted property resolution differs in a target [`MaterialCatalog`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum PropertyDiffKind {
     /// Resolved value, basis, applicability, evidence, and record revision match identically.
     Unchanged,
@@ -203,6 +212,11 @@ pub enum PropertyDiffKind {
     RevisionChanged,
     /// Record or property is no longer present in the target catalog.
     MissingInCatalog,
+    /// Target catalog record is marked `LifecycleState::Deprecated`.
+    RecordDeprecated {
+        /// Deprecation reason reported on the target catalog record.
+        reason: String,
+    },
     /// Re-resolution in the target catalog failed with a conflict, ambiguity, or condition error.
     ResolutionError,
 }
@@ -308,7 +322,7 @@ pub struct ProjectSnapshot {
     pub schema_version: SchemaVersion,
     /// Pinned catalog packs keyed by `pack_id`.
     pub pinned_packs: BTreeMap<String, PinnedPack>,
-    /// Saved property resolutions preserving query context, basis, applicability, and evidence.
+    /// Saved property resolutions ordered deterministically by `(record_id, record_revision, property)`.
     pub entries: Vec<SnapshotPropertyEntry>,
     /// Project-local material overrides ordered deterministically by `(id, revision)`.
     pub overrides: Vec<MaterialOverride>,
@@ -407,6 +421,8 @@ impl ProjectSnapshot {
             }
         }
 
+        self.validate_override_cycles()?;
+
         Ok(())
     }
 
@@ -427,20 +443,22 @@ impl ProjectSnapshot {
         };
         entry.validate()?;
 
-        if let Some(existing) = self.entries.iter_mut().find(|existing| {
-            entry_matches_query(
-                existing,
-                &entry.resolved.record_id,
-                Some(&entry.resolved.record_revision),
-                &entry.resolved.property,
-                &entry.context,
-                entry.preferred_basis,
-                entry.jurisdiction.as_deref(),
-            )
+        let key = (
+            &entry.resolved.record_id,
+            &entry.resolved.record_revision,
+            &entry.resolved.property,
+        );
+        let lo = self.entries.partition_point(|e| entry_sort_key(e) < key);
+        let hi = lo + self.entries[lo..].partition_point(|e| entry_sort_key(e) == key);
+
+        if let Some(existing) = self.entries[lo..hi].iter_mut().find(|existing| {
+            existing.context == entry.context
+                && existing.preferred_basis == entry.preferred_basis
+                && existing.jurisdiction == entry.jurisdiction
         }) {
             *existing = entry;
         } else {
-            self.entries.push(entry);
+            self.entries.insert(hi, entry);
         }
         Ok(())
     }
@@ -478,18 +496,18 @@ impl ProjectSnapshot {
     /// Validates and adds a [`MaterialOverride`] in deterministic `(id, revision)` order.
     pub fn add_override(&mut self, material_override: MaterialOverride) -> CatalogResult<()> {
         material_override.validate()?;
-        if self
+        let key = (&material_override.id, &material_override.revision);
+        let pos = self
             .overrides
-            .iter()
-            .any(|ov| ov.id == material_override.id && ov.revision == material_override.revision)
+            .partition_point(|ov| override_sort_key(ov) < key);
+        if let Some(existing) = self.overrides.get(pos)
+            && override_sort_key(existing) == key
         {
             return Err(CatalogError::DuplicateRecord {
                 id: format!("{}@{}", material_override.id, material_override.revision),
             });
         }
-        self.overrides.push(material_override);
-        self.overrides
-            .sort_by(|a, b| a.id.cmp(&b.id).then_with(|| a.revision.cmp(&b.revision)));
+        self.overrides.insert(pos, material_override);
         Ok(())
     }
 
@@ -638,8 +656,10 @@ impl ProjectSnapshot {
                 supported: SNAPSHOT_SCHEMA_VERSION.to_string(),
             });
         }
+        ctx.validate()?;
 
         let mut visited = BTreeSet::new();
+        let mut order = Vec::new();
         self.resolve_recursive(
             catalog,
             id,
@@ -649,16 +669,21 @@ impl ProjectSnapshot {
             preferred_basis,
             jurisdiction,
             &mut visited,
+            &mut order,
         )
     }
 
-    /// Parses a [`ProjectSnapshot`] from a JSON string.
+    /// Parses and validates a [`ProjectSnapshot`] from a JSON string.
     #[cfg(feature = "json")]
     pub fn from_json_str(json: &str) -> CatalogResult<Self> {
-        serde_json::from_str(json).map_err(|err| CatalogError::PackValidation {
-            pack: "snapshot".to_owned(),
-            reason: format!("failed to parse project snapshot JSON: {err}"),
-        })
+        let mut snapshot: Self =
+            serde_json::from_str(json).map_err(|err| CatalogError::PackValidation {
+                pack: "snapshot".to_owned(),
+                reason: format!("failed to parse project snapshot JSON: {err}"),
+            })?;
+        snapshot.validate()?;
+        snapshot.sort_storage();
+        Ok(snapshot)
     }
 
     /// Serializes this [`ProjectSnapshot`] to a compact JSON string.
@@ -716,96 +741,303 @@ impl ProjectSnapshot {
         preferred_basis: Option<ValueBasis>,
         jurisdiction: Option<&str>,
         visited_overrides: &mut BTreeSet<(QualifiedId, RecordRevision)>,
+        visit_order: &mut Vec<String>,
     ) -> CatalogResult<ResolvedProperty> {
-        if let Some(ov) = self.find_override(id, revision)? {
-            if ov.id == ov.parent_id {
-                return Err(CatalogError::PackValidation {
-                    pack: ov.id.to_string(),
-                    reason: "material override id must differ from parent_id".to_owned(),
-                });
-            }
-            if !visited_overrides.insert((ov.id.clone(), ov.revision.clone())) {
-                return Err(CatalogError::DependencyCycle {
-                    cycle: visited_overrides
-                        .iter()
-                        .map(|(oid, orev)| format!("{oid}@{orev}"))
-                        .collect(),
-                });
-            }
+        let (target_id, target_rev) = match self.resolve_override_chain(
+            catalog,
+            id,
+            revision,
+            property,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+            visited_overrides,
+            visit_order,
+        )? {
+            OverrideStep::Resolved(resolved) => return Ok(*resolved),
+            OverrideStep::FallThrough { id, revision } => (id, revision),
+        };
 
-            let empty_jurisdictions = BTreeMap::new();
-            let jurisdictions =
-                catalog.map_or(&empty_jurisdictions, MaterialCatalog::jurisdictions);
-            let source = ObservationSource {
-                record_id: &ov.id,
-                record_revision: &ov.revision,
-                pack_id: OVERRIDE_PACK_ID,
-                default_form: None,
-                observations: &ov.observations,
-                evidence: &ov.evidence,
-            };
-
-            match resolve_observations(
-                source,
-                jurisdictions,
-                property,
-                ctx,
-                preferred_basis,
-                jurisdiction,
-            ) {
-                Ok(resolved) => return Ok(resolved),
-                Err(CatalogError::MissingData { .. }) => {
-                    return self.resolve_recursive(
-                        catalog,
-                        &ov.parent_id,
-                        ov.parent_revision.as_ref(),
-                        property,
-                        ctx,
-                        preferred_basis,
-                        jurisdiction,
-                        visited_overrides,
-                    );
-                }
-                Err(err) => return Err(err),
-            }
-        }
-
-        if let Some(saved) =
-            self.find_saved_entry(id, revision, property, ctx, preferred_basis, jurisdiction)?
-        {
+        if let Some(saved) = self.find_saved_entry(
+            target_id,
+            target_rev,
+            property,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+        )? {
             return Ok(saved.resolved.clone());
         }
 
         let Some(cat) = catalog else {
-            return Err(self.missing_pinned_pack_offline(id));
+            return Err(self.missing_pinned_pack_offline(target_id));
         };
 
         self.verify_pinned_packs(cat)?;
-        cat.resolve_property(id, revision, property, ctx, preferred_basis, jurisdiction)
+        cat.resolve_property(
+            target_id,
+            target_rev,
+            property,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+        )
     }
 
-    fn find_override(
+    #[allow(clippy::too_many_arguments)]
+    fn resolve_override_chain<'a>(
+        &'a self,
+        catalog: Option<&MaterialCatalog>,
+        id: &'a QualifiedId,
+        revision: Option<&'a RecordRevision>,
+        property: &QuantityKind,
+        ctx: &QueryContext,
+        preferred_basis: Option<ValueBasis>,
+        jurisdiction: Option<&str>,
+        visited_overrides: &mut BTreeSet<(QualifiedId, RecordRevision)>,
+        visit_order: &mut Vec<String>,
+    ) -> CatalogResult<OverrideStep<'a>> {
+        let Some(ov) = self.find_override(id, revision)? else {
+            return Ok(OverrideStep::FallThrough { id, revision });
+        };
+
+        if ov.id == ov.parent_id {
+            return Err(CatalogError::PackValidation {
+                pack: ov.id.to_string(),
+                reason: "material override id must differ from parent_id".to_owned(),
+            });
+        }
+        let label = format!("{}@{}", ov.id, ov.revision);
+        if !visited_overrides.insert((ov.id.clone(), ov.revision.clone())) {
+            return Err(build_cycle_error(visit_order, &label));
+        }
+        visit_order.push(label);
+
+        let empty_jurisdictions = BTreeMap::new();
+        let jurisdictions = catalog.map_or(&empty_jurisdictions, MaterialCatalog::jurisdictions);
+        let source = ObservationSource {
+            record_id: &ov.id,
+            record_revision: &ov.revision,
+            pack_id: OVERRIDE_PACK_ID,
+            default_form: None,
+            observations: &ov.observations,
+            evidence: &ov.evidence,
+        };
+
+        match resolve_observations(
+            source,
+            jurisdictions,
+            property,
+            ctx,
+            preferred_basis,
+            jurisdiction,
+        ) {
+            Ok(resolved) => Ok(OverrideStep::Resolved(Box::new(resolved))),
+            Err(CatalogError::MissingData { .. } | CatalogError::UnsupportedCondition { .. }) => {
+                self.resolve_override_chain(
+                    catalog,
+                    &ov.parent_id,
+                    ov.parent_revision.as_ref(),
+                    property,
+                    ctx,
+                    preferred_basis,
+                    jurisdiction,
+                    visited_overrides,
+                    visit_order,
+                )
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    fn sort_storage(&mut self) {
+        self.overrides
+            .sort_by(|a, b| override_sort_key(a).cmp(&override_sort_key(b)));
+        self.entries
+            .sort_by(|a, b| entry_sort_key(a).cmp(&entry_sort_key(b)));
+    }
+
+    fn validate_override_cycles(&self) -> CatalogResult<()> {
+        if self.overrides.is_empty() {
+            return Ok(());
+        }
+        let mut by_id: BTreeMap<&QualifiedId, Vec<&MaterialOverride>> = BTreeMap::new();
+        for ov in &self.overrides {
+            by_id.entry(&ov.id).or_default().push(ov);
+        }
+
+        let mut safe: BTreeSet<(&QualifiedId, &RecordRevision)> = BTreeSet::new();
+        for start in &self.overrides {
+            let start_key = (&start.id, &start.revision);
+            if safe.contains(&start_key) {
+                continue;
+            }
+
+            let mut visiting: BTreeSet<(&QualifiedId, &RecordRevision)> = BTreeSet::new();
+            let mut order: Vec<String> = Vec::new();
+            let mut current = start;
+
+            loop {
+                let key = (&current.id, &current.revision);
+                if safe.contains(&key) {
+                    break;
+                }
+                let label = format!("{}@{}", current.id, current.revision);
+                if !visiting.insert(key) {
+                    return Err(build_cycle_error(&order, &label));
+                }
+                order.push(label);
+
+                match lookup_override_in_map(
+                    &by_id,
+                    &current.parent_id,
+                    current.parent_revision.as_ref(),
+                )? {
+                    Some(parent_ov) => current = parent_ov,
+                    None => break,
+                }
+            }
+
+            safe.extend(visiting);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn find_override(
         &self,
         id: &QualifiedId,
         revision: Option<&RecordRevision>,
     ) -> CatalogResult<Option<&MaterialOverride>> {
         match revision {
-            Some(rev) => Ok(self
-                .overrides
-                .iter()
-                .find(|ov| &ov.id == id && &ov.revision == rev)),
+            Some(rev) => {
+                let key = (id, rev);
+                let pos = self
+                    .overrides
+                    .partition_point(|ov| override_sort_key(ov) < key);
+                Ok(self
+                    .overrides
+                    .get(pos)
+                    .filter(|ov| override_sort_key(ov) == key))
+            }
             None => {
-                let mut matches = self.overrides.iter().filter(|ov| &ov.id == id);
-                let Some(first) = matches.next() else {
+                let lo = self.overrides.partition_point(|ov| &ov.id < id);
+                let hi = lo + self.overrides[lo..].partition_point(|ov| &ov.id == id);
+                let matches = &self.overrides[lo..hi];
+                match matches.len() {
+                    0 => Ok(None),
+                    1 => Ok(matches.first()),
+                    count => Err(CatalogError::AmbiguousMatch {
+                        subject: id.to_string(),
+                        count,
+                    }),
+                }
+            }
+        }
+    }
+
+    pub(crate) fn override_root_parent<'a>(
+        &'a self,
+        ov: &'a MaterialOverride,
+    ) -> CatalogResult<(&'a QualifiedId, Option<&'a RecordRevision>)> {
+        let mut visited = BTreeSet::new();
+        let mut order = Vec::new();
+        let mut current = ov;
+        loop {
+            if current.id == current.parent_id {
+                return Err(CatalogError::PackValidation {
+                    pack: current.id.to_string(),
+                    reason: "material override id must differ from parent_id".to_owned(),
+                });
+            }
+            let label = format!("{}@{}", current.id, current.revision);
+            if !visited.insert((current.id.clone(), current.revision.clone())) {
+                return Err(build_cycle_error(&order, &label));
+            }
+            order.push(label);
+
+            match self.find_override(&current.parent_id, current.parent_revision.as_ref())? {
+                Some(parent_ov) => current = parent_ov,
+                None => return Ok((&current.parent_id, current.parent_revision.as_ref())),
+            }
+        }
+    }
+
+    pub(crate) fn saved_entry_revision(
+        &self,
+        id: &QualifiedId,
+        revision: Option<&RecordRevision>,
+    ) -> CatalogResult<Option<RecordRevision>> {
+        match revision {
+            Some(rev) => {
+                let lo = self.entries.partition_point(|e| {
+                    (&e.resolved.record_id, &e.resolved.record_revision) < (id, rev)
+                });
+                let exists = self.entries.get(lo).is_some_and(|e| {
+                    &e.resolved.record_id == id && &e.resolved.record_revision == rev
+                });
+                Ok(exists.then(|| rev.clone()))
+            }
+            None => {
+                let lo = self.entries.partition_point(|e| &e.resolved.record_id < id);
+                let hi = lo + self.entries[lo..].partition_point(|e| &e.resolved.record_id == id);
+                let slice = &self.entries[lo..hi];
+                let Some(first) = slice.first() else {
                     return Ok(None);
                 };
-                if matches.next().is_some() {
+                let first_rev = &first.resolved.record_revision;
+                let mut distinct_revs = BTreeSet::new();
+                let _ = distinct_revs.insert(first_rev);
+                let mut cursor =
+                    slice.partition_point(|e| &e.resolved.record_revision == first_rev);
+                while let Some(entry) = slice.get(cursor) {
+                    let next_rev = &entry.resolved.record_revision;
+                    let _ = distinct_revs.insert(next_rev);
+                    let step = slice[cursor..]
+                        .partition_point(|e| &e.resolved.record_revision == next_rev);
+                    cursor += step;
+                }
+                if distinct_revs.len() > 1 {
                     return Err(CatalogError::AmbiguousMatch {
                         subject: id.to_string(),
-                        count: 2 + matches.count(),
+                        count: distinct_revs.len(),
                     });
                 }
-                Ok(Some(first))
+                Ok(Some(first_rev.clone()))
+            }
+        }
+    }
+
+    fn matching_entries_for_key(
+        &self,
+        id: &QualifiedId,
+        revision: Option<&RecordRevision>,
+        property: &QuantityKind,
+    ) -> Vec<&SnapshotPropertyEntry> {
+        match revision {
+            Some(rev) => {
+                let key = (id, rev, property);
+                let lo = self.entries.partition_point(|e| entry_sort_key(e) < key);
+                let hi = lo + self.entries[lo..].partition_point(|e| entry_sort_key(e) == key);
+                self.entries[lo..hi].iter().collect()
+            }
+            None => {
+                let lo = self.entries.partition_point(|e| &e.resolved.record_id < id);
+                let hi = lo + self.entries[lo..].partition_point(|e| &e.resolved.record_id == id);
+                let id_slice = &self.entries[lo..hi];
+                let mut matches = Vec::new();
+                let mut cursor = 0;
+                while let Some(entry) = id_slice.get(cursor) {
+                    let rev = &entry.resolved.record_revision;
+                    let rev_len =
+                        id_slice[cursor..].partition_point(|e| &e.resolved.record_revision == rev);
+                    let rev_slice = &id_slice[cursor..cursor + rev_len];
+                    let p_lo = rev_slice.partition_point(|e| &e.resolved.property < property);
+                    let p_hi = p_lo
+                        + rev_slice[p_lo..].partition_point(|e| &e.resolved.property == property);
+                    matches.extend(&rev_slice[p_lo..p_hi]);
+                    cursor += rev_len;
+                }
+                matches
             }
         }
     }
@@ -819,43 +1051,46 @@ impl ProjectSnapshot {
         preferred_basis: Option<ValueBasis>,
         jurisdiction: Option<&str>,
     ) -> CatalogResult<Option<&SnapshotPropertyEntry>> {
-        let mut matches = self.entries.iter().filter(|entry| {
-            entry_matches_query(
-                entry,
-                id,
-                revision,
-                property,
-                ctx,
-                preferred_basis,
-                jurisdiction,
-            )
-        });
-        let Some(first) = matches.next() else {
+        let candidates = self.matching_entries_for_key(id, revision, property);
+        if candidates.is_empty() {
             return Ok(None);
-        };
-
-        if revision.is_none() {
-            let first_rev = &first.resolved.record_revision;
-            let mut distinct_revs: Option<BTreeSet<&RecordRevision>> = None;
-            for entry in matches {
-                let rev = &entry.resolved.record_revision;
-                if rev != first_rev {
-                    let revs = distinct_revs.get_or_insert_with(|| BTreeSet::from([first_rev]));
-                    let _ = revs.insert(rev);
-                }
-            }
-            if let Some(revs) = distinct_revs {
-                return Err(CatalogError::AmbiguousMatch {
-                    subject: id.to_string(),
-                    count: revs.len(),
-                });
-            }
         }
 
-        Ok(Some(first))
+        let exact: Vec<&SnapshotPropertyEntry> = candidates
+            .iter()
+            .copied()
+            .filter(|entry| {
+                entry_matches_query(
+                    entry,
+                    id,
+                    revision,
+                    property,
+                    ctx,
+                    preferred_basis,
+                    jurisdiction,
+                )
+            })
+            .collect();
+        if !exact.is_empty() {
+            return select_saved_entry(id, revision, property, &exact);
+        }
+
+        let fallback: Vec<&SnapshotPropertyEntry> = candidates
+            .iter()
+            .copied()
+            .filter(|entry| {
+                entry.resolved.applicability.evaluate(ctx) == ApplicabilityMatch::Applies
+                    && preferred_basis.is_none_or(|b| b == entry.resolved.basis)
+                    && entry.jurisdiction.as_deref() == jurisdiction
+            })
+            .collect();
+        if fallback.is_empty() {
+            return Ok(None);
+        }
+        select_saved_entry(id, revision, property, &fallback)
     }
 
-    fn missing_pinned_pack_offline(&self, target_id: &QualifiedId) -> CatalogError {
+    pub(crate) fn missing_pinned_pack_offline(&self, target_id: &QualifiedId) -> CatalogError {
         if let Some(pin) = self
             .pinned_packs
             .values()
@@ -883,48 +1118,42 @@ impl ProjectSnapshot {
     ) -> PropertyDiff {
         let snap_id = &entry.resolved.record_id;
         let snap_rev = &entry.resolved.record_revision;
+        let mut visited = BTreeSet::new();
+        let mut order = Vec::new();
 
-        if let Some(ov) = self
-            .overrides
-            .iter()
-            .find(|ov| &ov.id == snap_id && &ov.revision == snap_rev)
-        {
-            let source = ObservationSource {
-                record_id: &ov.id,
-                record_revision: &ov.revision,
-                pack_id: OVERRIDE_PACK_ID,
-                default_form: None,
-                observations: &ov.observations,
-                evidence: &ov.evidence,
-            };
-            return compare_resolution(
-                entry,
-                resolve_observations(
-                    source,
-                    catalog.jurisdictions(),
-                    &entry.resolved.property,
-                    &entry.context,
-                    entry.preferred_basis,
-                    entry.jurisdiction.as_deref(),
-                ),
-                None,
-            );
-        }
-
-        let exact_res = catalog.resolve_property(
+        let (target_id, target_rev) = match self.resolve_override_chain(
+            Some(catalog),
             snap_id,
             Some(snap_rev),
             &entry.resolved.property,
             &entry.context,
             entry.preferred_basis,
             entry.jurisdiction.as_deref(),
+            &mut visited,
+            &mut order,
+        ) {
+            Ok(OverrideStep::Resolved(cat_res)) => {
+                return compare_resolution(entry, Ok(*cat_res), None);
+            }
+            Ok(OverrideStep::FallThrough { id, revision }) => (id, revision),
+            Err(err) => return compare_resolution(entry, Err(err), None),
+        };
+
+        let exact_res = catalog.resolve_property(
+            target_id,
+            target_rev,
+            &entry.resolved.property,
+            &entry.context,
+            entry.preferred_basis,
+            entry.jurisdiction.as_deref(),
         );
 
-        if let Err(CatalogError::MissingData { .. }) = &exact_res
-            && catalog.get_exact(snap_id, snap_rev).is_none()
+        if let Some(req_rev) = target_rev
+            && let Err(CatalogError::MissingData { .. }) = &exact_res
+            && catalog.get_exact(target_id, req_rev).is_none()
         {
             let fallback_res = catalog.resolve_property(
-                snap_id,
+                target_id,
                 None,
                 &entry.resolved.property,
                 &entry.context,
@@ -934,7 +1163,7 @@ impl ProjectSnapshot {
             return match fallback_res {
                 Ok(new_res) => {
                     let rev_detail = format!(
-                        "record revision changed from {snap_rev} to {}",
+                        "record revision changed from {req_rev} to {}",
                         new_res.record_revision
                     );
                     let mut diff = compare_resolution(entry, Ok(new_res), Some(rev_detail));
@@ -955,15 +1184,145 @@ impl ProjectSnapshot {
                     snapshot_value: entry.resolved.value.clone(),
                     catalog_value: None,
                     detail: Some(format!(
-                        "snapshot revision `{snap_rev}` absent; {count} candidate revisions exist in catalog"
+                        "snapshot revision `{req_rev}` absent; {count} candidate revisions exist in catalog"
                     )),
                 },
                 Err(other) => compare_resolution(entry, Err(other), None),
             };
         }
 
-        compare_resolution(entry, exact_res, None)
+        let deprecated = exact_res
+            .as_ref()
+            .ok()
+            .and_then(|cat_res| catalog.get_exact(&cat_res.record_id, &cat_res.record_revision))
+            .and_then(|rec| match &rec.lifecycle {
+                LifecycleState::Deprecated {
+                    superseded_by,
+                    reason,
+                } => Some((superseded_by.clone(), reason.clone())),
+                _ => None,
+            });
+
+        let mut diff = compare_resolution(entry, exact_res, None);
+        if let Some((superseded_by, reason)) = deprecated {
+            diff.kind = PropertyDiffKind::RecordDeprecated { reason };
+            if let Some(rep) = superseded_by {
+                let note = format!("superseded by `{rep}`");
+                diff.detail = Some(match diff.detail {
+                    Some(existing) => format!("{existing}; {note}"),
+                    None => note,
+                });
+            }
+        }
+        diff
     }
+}
+
+enum OverrideStep<'a> {
+    Resolved(Box<ResolvedProperty>),
+    FallThrough {
+        id: &'a QualifiedId,
+        revision: Option<&'a RecordRevision>,
+    },
+}
+
+fn override_sort_key(ov: &MaterialOverride) -> (&QualifiedId, &RecordRevision) {
+    (&ov.id, &ov.revision)
+}
+
+fn entry_sort_key(entry: &SnapshotPropertyEntry) -> (&QualifiedId, &RecordRevision, &QuantityKind) {
+    (
+        &entry.resolved.record_id,
+        &entry.resolved.record_revision,
+        &entry.resolved.property,
+    )
+}
+
+fn build_cycle_error(order: &[String], repeated_label: &str) -> CatalogError {
+    let mut cycle = match order.iter().position(|item| item == repeated_label) {
+        Some(start) => order[start..].to_vec(),
+        None => order.to_vec(),
+    };
+    cycle.push(repeated_label.to_owned());
+    CatalogError::DependencyCycle { cycle }
+}
+
+fn lookup_override_in_map<'a>(
+    by_id: &BTreeMap<&'a QualifiedId, Vec<&'a MaterialOverride>>,
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+) -> CatalogResult<Option<&'a MaterialOverride>> {
+    let Some(candidates) = by_id.get(id) else {
+        return Ok(None);
+    };
+    match revision {
+        Some(rev) => Ok(candidates.iter().copied().find(|ov| &ov.revision == rev)),
+        None => match candidates.len() {
+            0 => Ok(None),
+            1 => Ok(candidates.first().copied()),
+            count => Err(CatalogError::AmbiguousMatch {
+                subject: id.to_string(),
+                count,
+            }),
+        },
+    }
+}
+
+fn select_saved_entry<'a>(
+    id: &QualifiedId,
+    revision: Option<&RecordRevision>,
+    property: &QuantityKind,
+    matches: &[&'a SnapshotPropertyEntry],
+) -> CatalogResult<Option<&'a SnapshotPropertyEntry>> {
+    if revision.is_none() {
+        let mut distinct_revs = BTreeSet::new();
+        for entry in matches {
+            let _ = distinct_revs.insert(&entry.resolved.record_revision);
+        }
+        if distinct_revs.len() > 1 {
+            return Err(CatalogError::AmbiguousMatch {
+                subject: id.to_string(),
+                count: distinct_revs.len(),
+            });
+        }
+    }
+
+    let mut distinct_bases = BTreeSet::new();
+    for entry in matches {
+        let _ = distinct_bases.insert(entry.resolved.basis);
+    }
+    if distinct_bases.len() > 1 {
+        return Err(CatalogError::AmbiguousMatch {
+            subject: format!("{id}:{property:?}"),
+            count: distinct_bases.len(),
+        });
+    }
+
+    let Some(&winner) = matches.iter().min_by(|a, b| {
+        a.resolved
+            .evidence
+            .source_id
+            .cmp(&b.resolved.evidence.source_id)
+            .then_with(|| a.resolved.pack_id.cmp(&b.resolved.pack_id))
+    }) else {
+        return Ok(None);
+    };
+
+    for &other in matches {
+        if !property_values_agree(&winner.resolved.value, &other.resolved.value) {
+            return Err(CatalogError::ConflictingSources {
+                subject: format!("{id}:{property:?}"),
+                detail: format!(
+                    "saved snapshot entries `{}` and `{}` disagree under basis `{:?}`",
+                    winner.resolved.evidence.source_id,
+                    other.resolved.evidence.source_id,
+                    winner.resolved.basis
+                ),
+            });
+        }
+    }
+
+    Ok(Some(winner))
 }
 
 fn compare_resolution(
@@ -1708,6 +2067,600 @@ mod tests {
         let loaded = from_file?;
         loaded.validate()?;
         assert_eq!(loaded, snapshot);
+        Ok(())
+    }
+
+    #[test]
+    fn pinned_pack_rejects_malformed_digest() -> Result<(), Box<dyn std::error::Error>> {
+        let bad_prefix = PinnedPack {
+            pack_id: "org.mlrust.steels".to_owned(),
+            version: PackReleaseVersion::new(1, 0, 0, None)?,
+            digest: "md5:0123456789abcdef".to_owned(),
+        };
+        assert!(matches!(
+            bad_prefix.validate(),
+            Err(CatalogError::PackValidation { .. })
+        ));
+
+        let bad_hex = PinnedPack {
+            pack_id: "org.mlrust.steels".to_owned(),
+            version: PackReleaseVersion::new(1, 0, 0, None)?,
+            digest: format!("sha256:{}", "A".repeat(64)),
+        };
+        assert!(matches!(
+            bad_hex.validate(),
+            Err(CatalogError::PackValidation { .. })
+        ));
+        Ok(())
+    }
+
+    #[cfg(feature = "json")]
+    #[test]
+    fn from_json_str_rejects_malformed_digest_nan_and_invalid_entries()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut cat = MaterialCatalog::new();
+        cat.load_pack(make_steel_pack(
+            PackReleaseVersion::new(1, 0, 0, None)?,
+            "2019.1",
+            355.0,
+            LifecycleState::SolverReady,
+        )?)?;
+        let id = QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?;
+        let ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.012),
+            ..QueryContext::default()
+        };
+
+        let mut base = ProjectSnapshot::from_catalog(&cat)?;
+        let _ = base.resolve_and_record(
+            &cat,
+            &id,
+            None,
+            &QuantityKind::YieldStrength,
+            &ctx,
+            None,
+            None,
+        )?;
+
+        // 1. Malformed digest in pinned_packs.
+        let mut bad_digest_snap = base.clone();
+        if let Some(pin) = bad_digest_snap.pinned_packs.get_mut("org.mlrust.steels") {
+            pin.digest = "sha256:not_hex".to_owned();
+        }
+        let bad_digest_json = bad_digest_snap.to_json_string()?;
+        assert!(matches!(
+            ProjectSnapshot::from_json_str(&bad_digest_json),
+            Err(CatalogError::PackValidation { .. })
+        ));
+
+        // 2. NaN literal in JSON.
+        let valid_json = base.to_json_string()?;
+        let nan_json = valid_json.replacen("0.012", "NaN", 1);
+        assert!(matches!(
+            ProjectSnapshot::from_json_str(&nan_json),
+            Err(CatalogError::PackValidation { .. })
+        ));
+
+        // 3. Invalid entry (negative QueryContext thickness, tampered si_value, or empty pack_id).
+        let mut bad_ctx_snap = base.clone();
+        bad_ctx_snap.entries[0].context.thickness_m = Some(-0.01);
+        let bad_ctx_json = bad_ctx_snap.to_json_string()?;
+        assert!(matches!(
+            ProjectSnapshot::from_json_str(&bad_ctx_json),
+            Err(CatalogError::UnsupportedCondition { .. })
+        ));
+
+        let mut bad_si_snap = base.clone();
+        if let PropertyValue::Scalar(ref mut uv) = bad_si_snap.entries[0].resolved.value {
+            uv.si_value = 1.0;
+        }
+        let bad_si_json = bad_si_snap.to_json_string()?;
+        assert!(matches!(
+            ProjectSnapshot::from_json_str(&bad_si_json),
+            Err(CatalogError::InvalidUnit { .. })
+        ));
+
+        let mut empty_pack_snap = base;
+        empty_pack_snap.entries[0].resolved.pack_id = "   ".to_owned();
+        let empty_pack_json = empty_pack_snap.to_json_string()?;
+        assert!(matches!(
+            ProjectSnapshot::from_json_str(&empty_pack_json),
+            Err(CatalogError::MissingData { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn override_cycle_detected_in_validate_and_resolve_with_traversal_order()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut base_ov = make_override(
+            QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?,
+            None,
+        )?;
+        base_ov.observations.clear();
+
+        let id_x = QualifiedId::new("com.acme.project:x_entry")?;
+        let id_z = QualifiedId::new("com.acme.project:z_node")?;
+        let id_a = QualifiedId::new("com.acme.project:a_node")?;
+        let rev1 = RecordRevision::new("1")?;
+
+        let mut ov_x = base_ov.clone();
+        ov_x.id = id_x.clone();
+        ov_x.revision = rev1.clone();
+        ov_x.parent_id = id_z.clone();
+        ov_x.parent_revision = Some(rev1.clone());
+
+        let mut ov_z = base_ov.clone();
+        ov_z.id = id_z.clone();
+        ov_z.revision = rev1.clone();
+        ov_z.parent_id = id_a.clone();
+        ov_z.parent_revision = Some(rev1.clone());
+
+        let mut ov_a = base_ov;
+        ov_a.id = id_a.clone();
+        ov_a.revision = rev1.clone();
+        ov_a.parent_id = id_z.clone();
+        ov_a.parent_revision = Some(rev1);
+
+        let mut snapshot = ProjectSnapshot::new();
+        snapshot.add_override(ov_x)?;
+        snapshot.add_override(ov_z)?;
+        snapshot.add_override(ov_a)?;
+
+        // validate() catches the cycle starting from sorted first node (a -> z -> a).
+        let val_err = snapshot.validate();
+        match val_err {
+            Err(CatalogError::DependencyCycle { cycle }) => {
+                assert_eq!(
+                    cycle,
+                    vec![
+                        "com.acme.project:a_node@1".to_owned(),
+                        "com.acme.project:z_node@1".to_owned(),
+                        "com.acme.project:a_node@1".to_owned(),
+                    ]
+                );
+            }
+            other => return Err(format!("expected DependencyCycle, got {other:?}").into()),
+        }
+
+        // resolve_from_snapshot from x_entry traverses x -> z -> a -> z and reports z -> a -> z.
+        let ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.012),
+            ..QueryContext::default()
+        };
+        let res_err = snapshot.resolve_from_snapshot(
+            None,
+            &id_x,
+            None,
+            &QuantityKind::YieldStrength,
+            &ctx,
+            None,
+            None,
+        );
+        match res_err {
+            Err(CatalogError::DependencyCycle { cycle }) => {
+                assert_eq!(
+                    cycle,
+                    vec![
+                        "com.acme.project:z_node@1".to_owned(),
+                        "com.acme.project:a_node@1".to_owned(),
+                        "com.acme.project:z_node@1".to_owned(),
+                    ]
+                );
+            }
+            other => return Err(format!("expected DependencyCycle, got {other:?}").into()),
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn diff_flags_record_deprecated_without_value_changes() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let mut cat_v1 = MaterialCatalog::new();
+        cat_v1.load_pack(make_steel_pack(
+            PackReleaseVersion::new(1, 0, 0, None)?,
+            "2019.1",
+            355.0,
+            LifecycleState::SolverReady,
+        )?)?;
+        let id = QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?;
+        let ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.012),
+            ..QueryContext::default()
+        };
+
+        let mut snapshot = ProjectSnapshot::from_catalog(&cat_v1)?;
+        let _ = snapshot.resolve_and_record(
+            &cat_v1,
+            &id,
+            None,
+            &QuantityKind::YieldStrength,
+            &ctx,
+            None,
+            None,
+        )?;
+        let _ = snapshot.resolve_and_record(
+            &cat_v1,
+            &id,
+            None,
+            &QuantityKind::ElasticModulus,
+            &ctx,
+            None,
+            None,
+        )?;
+
+        let mut cat_deprecated = MaterialCatalog::new();
+        cat_deprecated.load_pack(make_steel_pack(
+            PackReleaseVersion::new(1, 0, 0, None)?,
+            "2019.1",
+            355.0,
+            LifecycleState::Deprecated {
+                superseded_by: Some(QualifiedId::new("org.mlrust.steels:s420m_plate")?),
+                reason: "Withdrawn without numerical revision".to_owned(),
+            },
+        )?)?;
+
+        let diff = snapshot.diff(&cat_deprecated);
+        assert!(diff.has_changes());
+        assert!(!diff.is_clean());
+        assert_eq!(diff.property_diffs.len(), 2);
+        for prop_diff in &diff.property_diffs {
+            assert_eq!(
+                prop_diff.kind,
+                PropertyDiffKind::RecordDeprecated {
+                    reason: "Withdrawn without numerical revision".to_owned(),
+                }
+            );
+            assert!(
+                prop_diff
+                    .detail
+                    .as_deref()
+                    .is_some_and(|d| d.contains("org.mlrust.steels:s420m_plate"))
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn offline_resolve_from_snapshot_applicability_and_basis_fallback()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut cat = MaterialCatalog::new();
+        cat.load_pack(make_steel_pack(
+            PackReleaseVersion::new(1, 0, 0, None)?,
+            "2019.1",
+            355.0,
+            LifecycleState::SolverReady,
+        )?)?;
+        let id = QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?;
+
+        let rich_ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.012),
+            temperature_k: Some(293.15),
+            direction: Some("L".to_owned()),
+            ..QueryContext::default()
+        };
+
+        let mut snapshot = ProjectSnapshot::from_catalog(&cat)?;
+        let saved_e = snapshot.resolve_and_record(
+            &cat,
+            &id,
+            None,
+            &QuantityKind::ElasticModulus,
+            &rich_ctx,
+            Some(ValueBasis::MinimumGuaranteed),
+            None,
+        )?;
+
+        // Sparse query omitting unrelated thickness/temperature/direction and passing preferred_basis: None.
+        let sparse_ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            ..QueryContext::default()
+        };
+        let offline_e = snapshot.resolve_from_snapshot(
+            None,
+            &id,
+            None,
+            &QuantityKind::ElasticModulus,
+            &sparse_ctx,
+            None,
+            None,
+        )?;
+        assert_eq!(offline_e, saved_e);
+
+        // Passing a different preferred_basis must not silently return MinimumGuaranteed.
+        assert!(matches!(
+            snapshot.resolve_from_snapshot(
+                None,
+                &id,
+                None,
+                &QuantityKind::ElasticModulus,
+                &sparse_ctx,
+                Some(ValueBasis::ABasis),
+                None,
+            ),
+            Err(CatalogError::MissingPinnedPack { .. })
+        ));
+
+        // Incompatible jurisdiction misses offline.
+        assert!(matches!(
+            snapshot.resolve_from_snapshot(
+                None,
+                &id,
+                None,
+                &QuantityKind::ElasticModulus,
+                &sparse_ctx,
+                None,
+                Some("US"),
+            ),
+            Err(CatalogError::MissingPinnedPack { .. })
+        ));
+
+        // Ambiguous bases across saved entries reject with AmbiguousMatch when preferred_basis is None.
+        let mut alt_basis = saved_e.clone();
+        alt_basis.basis = ValueBasis::Measured;
+        snapshot.record_resolution(
+            rich_ctx,
+            Some(ValueBasis::Measured),
+            None,
+            alt_basis.clone(),
+        )?;
+        assert!(matches!(
+            snapshot.resolve_from_snapshot(
+                None,
+                &id,
+                None,
+                &QuantityKind::ElasticModulus,
+                &sparse_ctx,
+                None,
+                None,
+            ),
+            Err(CatalogError::AmbiguousMatch { count: 2, .. })
+        ));
+        let by_basis = snapshot.resolve_from_snapshot(
+            None,
+            &id,
+            None,
+            &QuantityKind::ElasticModulus,
+            &sparse_ctx,
+            Some(ValueBasis::Measured),
+            None,
+        )?;
+        assert_eq!(by_basis, alt_basis);
+
+        // Disagreeing saved values under the same basis reject with ConflictingSources.
+        let mut conflict_entry = saved_e;
+        let gpa = UnitSpec::from_symbol("GPa")?;
+        conflict_entry.value = PropertyValue::Scalar(UnitValue::from_unit(205.0, &gpa, Some(3))?);
+        let alt_ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.015),
+            ..QueryContext::default()
+        };
+        snapshot.record_resolution(
+            alt_ctx,
+            Some(ValueBasis::MinimumGuaranteed),
+            None,
+            conflict_entry,
+        )?;
+        assert!(matches!(
+            snapshot.resolve_from_snapshot(
+                None,
+                &id,
+                None,
+                &QuantityKind::ElasticModulus,
+                &sparse_ctx,
+                Some(ValueBasis::MinimumGuaranteed),
+                None,
+            ),
+            Err(CatalogError::ConflictingSources { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn partial_override_falls_back_on_unsupported_condition_in_resolve_and_diff()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mpa = UnitSpec::from_symbol("MPa")?;
+        let mut pack = make_steel_pack(
+            PackReleaseVersion::new(1, 0, 0, None)?,
+            "2019.1",
+            355.0,
+            LifecycleState::SolverReady,
+        )?;
+        // Parent also covers (0.016, 0.040] m at 345 MPa.
+        pack.records[0].observations.push(PropertyObservation {
+            property: QuantityKind::YieldStrength,
+            basis: ValueBasis::MinimumGuaranteed,
+            value: PropertyValue::Scalar(UnitValue::from_unit(345.0, &mpa, Some(3))?),
+            applicability: Applicability {
+                form: Some(ProductForm::Plate),
+                thickness_m: Some(Interval::half_open_left(0.016, 0.040)?),
+                ..Applicability::default()
+            },
+            evidence_id: "ev_en10025".to_owned(),
+            jurisdiction: None,
+        });
+
+        let mut cat = MaterialCatalog::new();
+        cat.load_pack(pack)?;
+
+        let parent_id = QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?;
+        let parent_rev = RecordRevision::new("2019.1")?;
+        let ov = make_override(parent_id.clone(), Some(parent_rev))?;
+        let ov_id = ov.id.clone();
+
+        let mut snapshot = ProjectSnapshot::from_catalog(&cat)?;
+        snapshot.add_override(ov.clone())?;
+
+        // Inside override band (12 mm): resolves override value (392 MPa).
+        let ctx_12 = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.012),
+            ..QueryContext::default()
+        };
+        let res_12 = snapshot.resolve_from_snapshot(
+            Some(&cat),
+            &ov_id,
+            None,
+            &QuantityKind::YieldStrength,
+            &ctx_12,
+            None,
+            None,
+        )?;
+        assert_eq!(res_12.record_id, ov_id);
+        match res_12.value {
+            PropertyValue::Scalar(uv) => assert!((uv.si_value - 392.0e6).abs() < 1e-3),
+            other => return Err(format!("expected Scalar, got {other:?}").into()),
+        }
+
+        // Outside override band (25 mm): override yields UnsupportedCondition -> falls back to parent (345 MPa).
+        let ctx_25 = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.025),
+            ..QueryContext::default()
+        };
+        let res_25 = snapshot.resolve_from_snapshot(
+            Some(&cat),
+            &ov_id,
+            None,
+            &QuantityKind::YieldStrength,
+            &ctx_25,
+            None,
+            None,
+        )?;
+        assert_eq!(res_25.record_id, parent_id);
+        match res_25.value {
+            PropertyValue::Scalar(uv) => assert!((uv.si_value - 345.0e6).abs() < 1e-3),
+            other => return Err(format!("expected Scalar, got {other:?}").into()),
+        }
+
+        // In diff(), an entry recorded against the override at 25 mm also falls back to parent on
+        // UnsupportedCondition instead of failing with ResolutionError.
+        snapshot.record_resolution(
+            ctx_25,
+            None,
+            None,
+            ResolvedProperty {
+                property: QuantityKind::YieldStrength,
+                basis: ValueBasis::Measured,
+                value: PropertyValue::Scalar(UnitValue::from_unit(340.0, &mpa, Some(3))?),
+                applicability: Applicability {
+                    form: Some(ProductForm::Plate),
+                    thickness_m: Some(Interval::half_open_left(0.016, 0.040)?),
+                    ..Applicability::default()
+                },
+                evidence: ov
+                    .evidence
+                    .get("ev_mill")
+                    .ok_or("missing ev_mill evidence")?
+                    .clone(),
+                record_id: ov_id,
+                record_revision: ov.revision,
+                pack_id: OVERRIDE_PACK_ID.to_owned(),
+            },
+        )?;
+
+        let diff = snapshot.diff(&cat);
+        assert_eq!(diff.property_diffs.len(), 1);
+        assert_eq!(diff.property_diffs[0].kind, PropertyDiffKind::ValueChanged);
+        match &diff.property_diffs[0].catalog_value {
+            Some(PropertyValue::Scalar(uv)) => assert!((uv.si_value - 345.0e6).abs() < 1e-3),
+            other => return Err(format!("expected Scalar catalog_value, got {other:?}").into()),
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn sorted_entries_and_overrides_binary_lookup_and_dedup()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut cat = MaterialCatalog::new();
+        cat.load_pack(make_steel_pack(
+            PackReleaseVersion::new(1, 0, 0, None)?,
+            "2019.1",
+            355.0,
+            LifecycleState::SolverReady,
+        )?)?;
+        let id = QualifiedId::new("org.mlrust.steels:en10025_2_s355j2_plate")?;
+        let ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.012),
+            ..QueryContext::default()
+        };
+
+        // Insert out of QuantityKind Ord order (Density > ElasticModulus > YieldStrength).
+        let mut snapshot = ProjectSnapshot::from_catalog(&cat)?;
+        let _ = snapshot.resolve_and_record(
+            &cat,
+            &id,
+            None,
+            &QuantityKind::Density,
+            &ctx,
+            None,
+            None,
+        )?;
+        let _ = snapshot.resolve_and_record(
+            &cat,
+            &id,
+            None,
+            &QuantityKind::ElasticModulus,
+            &ctx,
+            None,
+            None,
+        )?;
+        let _ = snapshot.resolve_and_record(
+            &cat,
+            &id,
+            None,
+            &QuantityKind::YieldStrength,
+            &ctx,
+            None,
+            None,
+        )?;
+        // Recording same key replaces rather than duplicating.
+        let _ = snapshot.resolve_and_record(
+            &cat,
+            &id,
+            None,
+            &QuantityKind::ElasticModulus,
+            &ctx,
+            None,
+            None,
+        )?;
+
+        assert_eq!(snapshot.entries.len(), 3);
+        assert_eq!(
+            snapshot.entries[0].resolved.property,
+            QuantityKind::YieldStrength
+        );
+        assert_eq!(
+            snapshot.entries[1].resolved.property,
+            QuantityKind::ElasticModulus
+        );
+        assert_eq!(snapshot.entries[2].resolved.property, QuantityKind::Density);
+
+        // Insert overrides out of (id, revision) order.
+        let mut ov_b = make_override(id.clone(), None)?;
+        ov_b.id = QualifiedId::new("com.acme.project:b_ov")?;
+        let mut ov_a2 = make_override(id.clone(), None)?;
+        ov_a2.id = QualifiedId::new("com.acme.project:a_ov")?;
+        ov_a2.revision = RecordRevision::new("2")?;
+        let mut ov_a1 = make_override(id, None)?;
+        ov_a1.id = QualifiedId::new("com.acme.project:a_ov")?;
+        ov_a1.revision = RecordRevision::new("1")?;
+
+        snapshot.add_override(ov_b)?;
+        snapshot.add_override(ov_a2)?;
+        snapshot.add_override(ov_a1)?;
+        assert_eq!(snapshot.overrides.len(), 3);
+        assert_eq!(snapshot.overrides[0].id.slug(), "a_ov");
+        assert_eq!(snapshot.overrides[0].revision.as_str(), "1");
+        assert_eq!(snapshot.overrides[1].id.slug(), "a_ov");
+        assert_eq!(snapshot.overrides[1].revision.as_str(), "2");
+        assert_eq!(snapshot.overrides[2].id.slug(), "b_ov");
         Ok(())
     }
 }
