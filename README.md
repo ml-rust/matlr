@@ -11,9 +11,13 @@
 <p>
   <a href="#what-you-can-look-up"><strong>Materials</strong></a>
   ·
+  <a href="#standards-catalog-and-data-packs"><strong>Catalog Packs</strong></a>
+  ·
   <a href="#quick-start"><strong>Quick Start</strong></a>
   ·
   <a href="#building-from-source"><strong>Build</strong></a>
+  ·
+  <a href="CONTRIBUTING.md"><strong>Contributing</strong></a>
 </p>
 
 <p>
@@ -75,12 +79,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Physical Validation vs. Source Verification
+## Physical Checks vs. Source Status
 
-Built-in presets are generic engineering reference cards. They are not code-certified standard tables.
+Built-in presets in `MaterialRegistry` are generic reference cards. Supply mill certificates or authorized standard tables for certified design.
 
-- **Physical checks**: `validate()` and `validate_all()` check positive density, positive-definite stiffness matrices, and valid parameter bounds.
-- **Source responsibility**: Supply mill certificates or ASTM, ISO, and EN tables for certified design work.
+- **Physical checks**: `validate()` and `validate_all()` check positive density, positive-definite stiffness matrices, and parameter bounds.
+- **Standards catalog**: `matlr::catalog` tracks `EvidenceRecord` provenance, `Applicability` domains, `JurisdictionProfile` rules, and `ProjectSnapshot` pins.
+- **Source responsibility**: Supply mill certificates or authorized ASTM, ISO, CEN, BSI, or Standards Malaysia tables for certified design work.
+
+## Standards Catalog and Data Packs
+
+Enable the optional `json` feature to read `CatalogPack` and `ProjectSnapshot` files conforming to [schemas/matlr-pack.v1.schema.json](schemas/matlr-pack.v1.schema.json).
+
+```sh
+cargo add matlr --features json
+```
+
+Two independent CC0-1.0 packs ship under `packs/` and load in any order via `MaterialCatalog::load_packs`:
+
+| Pack | Namespace | Records | Coverage Summary |
+| --- | --- | --- | --- |
+| [international-p0](packs/international-p0/pack.json) | `org.mlrust.matlr.intl` | 27 | `EN 10025-2:2019`, `ASTM A36/A36M`, `EN 206`, `ASTM B209/B209M`, `ASTM B221`, `ASTM A240/A240M` |
+| [malaysia-p0](packs/malaysia-p0/pack.json) | `org.mlrust.matlr.my` | 4 | `MS 146:2014` (`B500A`, `B500B`, `B500C`), `MS EN 206:2016` (`C30/37`), `MY` profile, `ms-MY` labels |
+
+- **Solver-ready P0 records**: `en10025_2_s355j2_plate` provides thickness-qualified yield bands (`<= 16 mm`, `(16, 40] mm`) plus isotropic elastic and mass constants. `astm_b221_6061_t6_extrusion` provides isotropic elastic and mass constants.
+- **Partial public excerpt**: `concrete_class_c30_37` stays `Indexed` and stores distinct `CompressiveStrengthCylinder` (`30 MPa`) and `CompressiveStrengthCube` (`37 MPa`) observations.
+- **Indexed P0 records**: Entries without permitted public numerical tables stay `Indexed` with `RedistributionStatus::Restricted` evidence and `PropertyValue::Unknown`.
+- **Adding packs**: Read [CONTRIBUTING.md](CONTRIBUTING.md) to add materials, localized terms, or jurisdiction profiles without modifying Rust source files.
 
 ## Building from Source
 
@@ -89,7 +114,8 @@ Requires Rust 1.95 or newer:
 ```sh
 git clone https://github.com/ml-rust/matlr.git
 cd matlr
-cargo nextest run
+cargo nextest run --all-features
+cargo test --doc --all-features
 ```
 
 ## License
