@@ -1,0 +1,1136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ml-rust/matlr/main/schemas/matlr-pack.v1.schema.json",
+  "title": "matlr CatalogPack v1",
+  "description": "JSON Schema Draft 2020-12 for matlr CatalogPack v1.0 matching Serde encodings in src/catalog/.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest",
+    "evidence",
+    "extension_defs",
+    "jurisdictions",
+    "records"
+  ],
+  "properties": {
+    "manifest": {
+      "$ref": "#/$defs/PackManifest"
+    },
+    "evidence": {
+      "type": "object",
+      "description": "Provenance and evidence records keyed by evidence_id.",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/EvidenceRecord"
+      }
+    },
+    "extension_defs": {
+      "type": "object",
+      "description": "Custom extension property schema definitions keyed by extension key.",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/ExtensionPropertyDef"
+      }
+    },
+    "jurisdictions": {
+      "type": "object",
+      "description": "Regional jurisdiction profiles keyed by jurisdiction code.",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/JurisdictionProfile"
+      }
+    },
+    "records": {
+      "type": "array",
+      "description": "Catalog material records bundled in this pack.",
+      "items": {
+        "$ref": "#/$defs/CatalogRecord"
+      }
+    }
+  },
+  "$defs": {
+    "ReverseDns": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+      "description": "Reverse-DNS identifier with at least two dot-separated lowercase [a-z0-9-]+ segments."
+    },
+    "QualifiedId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+:[a-z0-9][a-z0-9_-]*$",
+      "description": "Reverse-DNS qualified catalog material identifier (<namespace>:<slug>)."
+    },
+    "RecordRevision": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "Explicit catalog record revision string."
+    },
+    "LocaleTag": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$",
+      "description": "BCP 47 locale tag with ASCII alphanumeric subtags."
+    },
+    "DigestString": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "Canonical FIPS 180-4 SHA-256 content digest formatted as sha256:<64hex>."
+    },
+    "SchemaVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "minor"],
+      "properties": {
+        "major": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "minor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      }
+    },
+    "PackReleaseVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "minor", "patch", "pre"],
+      "properties": {
+        "major": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "minor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "patch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "pre": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "PackDependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pack_id",
+        "min_version",
+        "max_version",
+        "pinned_version",
+        "pinned_digest"
+      ],
+      "properties": {
+        "pack_id": {
+          "$ref": "#/$defs/ReverseDns"
+        },
+        "min_version": {
+          "$ref": "#/$defs/PackReleaseVersion"
+        },
+        "max_version": {
+          "oneOf": [
+            { "$ref": "#/$defs/PackReleaseVersion" },
+            { "type": "null" }
+          ]
+        },
+        "pinned_version": {
+          "oneOf": [
+            { "$ref": "#/$defs/PackReleaseVersion" },
+            { "type": "null" }
+          ]
+        },
+        "pinned_digest": {
+          "oneOf": [
+            { "$ref": "#/$defs/DigestString" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "PackManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pack_id",
+        "schema_version",
+        "version",
+        "publisher",
+        "namespaces",
+        "jurisdictions",
+        "locales",
+        "default_locale",
+        "data_license",
+        "dependencies",
+        "digest",
+        "description"
+      ],
+      "properties": {
+        "pack_id": {
+          "$ref": "#/$defs/ReverseDns"
+        },
+        "schema_version": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "version": {
+          "$ref": "#/$defs/PackReleaseVersion"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "namespaces": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ReverseDns"
+          }
+        },
+        "jurisdictions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        },
+        "locales": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocaleTag"
+          }
+        },
+        "default_locale": {
+          "$ref": "#/$defs/LocaleTag"
+        },
+        "data_license": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PackDependency"
+          }
+        },
+        "digest": {
+          "oneOf": [
+            { "$ref": "#/$defs/DigestString" },
+            { "type": "null" }
+          ]
+        },
+        "description": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "Dimension": {
+      "type": "array",
+      "description": "Seven-component SI base dimension exponent vector [m, kg, s, A, K, mol, cd].",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "type": "integer",
+        "minimum": -128,
+        "maximum": 127
+      }
+    },
+    "UnitSymbol": {
+      "type": "string",
+      "enum": [
+        "m",
+        "mm",
+        "in",
+        "Pa",
+        "kPa",
+        "MPa",
+        "GPa",
+        "psi",
+        "ksi",
+        "kg/m3",
+        "g/cm3",
+        "K",
+        "degC",
+        "degF",
+        "deltaK",
+        "deltaC",
+        "deltaF",
+        "W/(m*K)",
+        "J/(kg*K)",
+        "1/K",
+        "Pa*s",
+        "mPa*s",
+        "mm2/s",
+        "J",
+        "s",
+        "days",
+        "1",
+        "%"
+      ]
+    },
+    "UnitValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "si_value",
+        "original_value",
+        "original_unit",
+        "precision_digits"
+      ],
+      "properties": {
+        "si_value": {
+          "type": "number"
+        },
+        "original_value": {
+          "type": "number"
+        },
+        "original_unit": {
+          "$ref": "#/$defs/UnitSymbol"
+        },
+        "precision_digits": {
+          "oneOf": [
+            { "type": "integer", "minimum": 0, "maximum": 255 },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "Bound": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "Unbounded"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Inclusive"],
+          "properties": {
+            "Inclusive": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Exclusive"],
+          "properties": {
+            "Exclusive": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "Interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lower", "upper"],
+      "properties": {
+        "lower": {
+          "$ref": "#/$defs/Bound"
+        },
+        "upper": {
+          "$ref": "#/$defs/Bound"
+        }
+      }
+    },
+    "StandardRole": {
+      "type": "string",
+      "enum": [
+        "Normative",
+        "Informative",
+        "Designation",
+        "TestMethod",
+        "Safety",
+        "Reference"
+      ]
+    },
+    "StandardRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "organization",
+        "code",
+        "edition",
+        "clause",
+        "role"
+      ],
+      "properties": {
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "edition": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        },
+        "clause": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/StandardRole"
+        }
+      }
+    },
+    "ValueBasis": {
+      "type": "string",
+      "enum": [
+        "Nominal",
+        "MinimumGuaranteed",
+        "MaximumGuaranteed",
+        "ABasis",
+        "BBasis",
+        "Mean",
+        "Median",
+        "Measured",
+        "Derived"
+      ]
+    },
+    "RedistributionStatus": {
+      "type": "string",
+      "enum": [
+        "Open",
+        "Restricted",
+        "Proprietary",
+        "StandardExcerpt",
+        "Unknown"
+      ]
+    },
+    "EvidenceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "standard",
+        "basis",
+        "redistribution",
+        "sample_count",
+        "test_method",
+        "citation",
+        "notes"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "standard": {
+          "oneOf": [
+            { "$ref": "#/$defs/StandardRef" },
+            { "type": "null" }
+          ]
+        },
+        "basis": {
+          "$ref": "#/$defs/ValueBasis"
+        },
+        "redistribution": {
+          "$ref": "#/$defs/RedistributionStatus"
+        },
+        "sample_count": {
+          "oneOf": [
+            { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+            { "type": "null" }
+          ]
+        },
+        "test_method": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        },
+        "citation": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "null" }
+          ]
+        },
+        "notes": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "LocalizedText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "translations"],
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "translations": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/LocaleTag"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "LocalizedTerms": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "translations"],
+      "properties": {
+        "default": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        },
+        "translations": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/LocaleTag"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        }
+      }
+    },
+    "ExtensionPropertyDef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "dimension", "description", "required"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "label": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "dimension": {
+          "oneOf": [
+            { "$ref": "#/$defs/Dimension" },
+            { "type": "null" }
+          ]
+        },
+        "description": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        }
+      }
+    },
+    "JurisdictionProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "name",
+        "preferred_basis",
+        "required_standards",
+        "default_unit_system"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "preferred_basis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ValueBasis"
+          }
+        },
+        "required_standards": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        },
+        "default_unit_system": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "MaterialCategory": {
+      "type": "string",
+      "enum": [
+        "Metal",
+        "PolymerAdditive",
+        "Elastomer",
+        "AecBim",
+        "Composite",
+        "Ceramic",
+        "Other"
+      ]
+    },
+    "ProductForm": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "Plate",
+            "Sheet",
+            "Bar",
+            "Rod",
+            "Tube",
+            "Pipe",
+            "Section",
+            "Forging",
+            "Casting",
+            "Extrusion",
+            "Wire",
+            "Powder",
+            "Filament",
+            "Pellet",
+            "MoldedOrCast",
+            "TimberMember",
+            "Liquid",
+            "Gas",
+            "Bulk"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Custom"],
+          "properties": {
+            "Custom": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "LifecycleState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["Generic", "Indexed", "SolverReady"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Deprecated"],
+          "properties": {
+            "Deprecated": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["superseded_by", "reason"],
+              "properties": {
+                "superseded_by": {
+                  "oneOf": [
+                    { "$ref": "#/$defs/QualifiedId" },
+                    { "type": "null" }
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RelationshipKind": {
+      "type": "string",
+      "enum": [
+        "Equivalent",
+        "NearEquivalent",
+        "Supersedes",
+        "SupersededBy",
+        "DerivedFrom",
+        "VariantOf",
+        "CrossReference"
+      ]
+    },
+    "DesignationRelationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "kind", "notes"],
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/QualifiedId"
+        },
+        "kind": {
+          "$ref": "#/$defs/RelationshipKind"
+        },
+        "notes": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "QuantityKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "CompressiveStrengthCylinder",
+            "CompressiveStrengthCube",
+            "AbsoluteTemperature",
+            "TemperatureDifference",
+            "Strain",
+            "PoissonRatio",
+            "FrictionCoefficient",
+            "YieldStrength",
+            "TensileStrength",
+            "ElasticModulus",
+            "ShearModulus",
+            "BulkModulus",
+            "Pressure",
+            "Density",
+            "Thickness",
+            "Diameter",
+            "ThermalConductivity",
+            "SpecificHeat",
+            "ThermalExpansion",
+            "DynamicViscosity",
+            "KinematicViscosity",
+            "Energy",
+            "Duration",
+            "EmbodiedCarbon",
+            "MassFraction"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Custom"],
+          "properties": {
+            "Custom": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "dimension"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "dimension": {
+                  "$ref": "#/$defs/Dimension"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PropertyValue": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "Unknown"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Scalar"],
+          "properties": {
+            "Scalar": {
+              "$ref": "#/$defs/UnitValue"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Range"],
+          "properties": {
+            "Range": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["min", "max"],
+              "properties": {
+                "min": {
+                  "$ref": "#/$defs/UnitValue"
+                },
+                "max": {
+                  "$ref": "#/$defs/UnitValue"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["OrderedArray"],
+          "properties": {
+            "OrderedArray": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/UnitValue"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Applicability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "thickness_m",
+        "diameter_m",
+        "direction",
+        "temperature_k",
+        "pressure_pa",
+        "moisture_fraction",
+        "reference_age_days",
+        "specimen_geometry",
+        "heat_treatment",
+        "manufacturing_process",
+        "extra"
+      ],
+      "properties": {
+        "form": {
+          "oneOf": [
+            { "$ref": "#/$defs/ProductForm" },
+            { "type": "null" }
+          ]
+        },
+        "thickness_m": {
+          "oneOf": [
+            { "$ref": "#/$defs/Interval" },
+            { "type": "null" }
+          ],
+          "description": "Valid plate or wall thickness interval in meters (>= 0)."
+        },
+        "diameter_m": {
+          "oneOf": [
+            { "$ref": "#/$defs/Interval" },
+            { "type": "null" }
+          ],
+          "description": "Valid bar, rod, pipe, or specimen diameter interval in meters (>= 0)."
+        },
+        "direction": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        },
+        "temperature_k": {
+          "oneOf": [
+            { "$ref": "#/$defs/Interval" },
+            { "type": "null" }
+          ],
+          "description": "Valid absolute temperature interval in Kelvin (>= 0)."
+        },
+        "pressure_pa": {
+          "oneOf": [
+            { "$ref": "#/$defs/Interval" },
+            { "type": "null" }
+          ]
+        },
+        "moisture_fraction": {
+          "oneOf": [
+            { "$ref": "#/$defs/Interval" },
+            { "type": "null" }
+          ],
+          "description": "Valid moisture mass fraction interval in [0.0, 1.0]."
+        },
+        "reference_age_days": {
+          "oneOf": [
+            { "$ref": "#/$defs/Interval" },
+            { "type": "null" }
+          ],
+          "description": "Valid curing or reference age interval in days (>= 0)."
+        },
+        "specimen_geometry": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        },
+        "heat_treatment": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        },
+        "manufacturing_process": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        },
+        "extra": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "PropertyObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "property",
+        "basis",
+        "value",
+        "applicability",
+        "evidence_id",
+        "jurisdiction"
+      ],
+      "properties": {
+        "property": {
+          "$ref": "#/$defs/QuantityKind"
+        },
+        "basis": {
+          "$ref": "#/$defs/ValueBasis"
+        },
+        "value": {
+          "$ref": "#/$defs/PropertyValue"
+        },
+        "applicability": {
+          "$ref": "#/$defs/Applicability"
+        },
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "jurisdiction": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "pattern": "\\S" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "ExtensionValue": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "Null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Bool"],
+          "properties": {
+            "Bool": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Int"],
+          "properties": {
+            "Int": {
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Float"],
+          "properties": {
+            "Float": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["String"],
+          "properties": {
+            "String": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Array"],
+          "properties": {
+            "Array": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionValue"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Object"],
+          "properties": {
+            "Object": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ExtensionValue"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "CatalogRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "grade",
+        "category",
+        "form",
+        "lifecycle",
+        "labels",
+        "synonyms",
+        "standards",
+        "relationships",
+        "observations",
+        "extensions"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/QualifiedId"
+        },
+        "revision": {
+          "$ref": "#/$defs/RecordRevision"
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "category": {
+          "$ref": "#/$defs/MaterialCategory"
+        },
+        "form": {
+          "$ref": "#/$defs/ProductForm"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/LifecycleState"
+        },
+        "labels": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "synonyms": {
+          "$ref": "#/$defs/LocalizedTerms"
+        },
+        "standards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StandardRef"
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignationRelationship"
+          }
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyObservation"
+          }
+        },
+        "extensions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ExtensionValue"
+          }
+        }
+      }
+    }
+  }
+}
