@@ -2,21 +2,75 @@
 
 # matr
 
-<h3>Pure-Rust engineering material, fluid, and tribology database for CAD, FEA, CFD, and BIM.</h3>
+<h3>Engineering materials, fluids, and friction data in pure Rust.</h3>
 
 <p>
-  Zero <code>unsafe</code>, deterministic <code>BTreeMap</code> registry, Sylvester positive-definite orthotropic elasticity, 3D Bond stiffness rotation, and additive-manufacturing filament homogenization.
+  One shared library of metals, 3D-printed plastics, rubbers, building materials, fluids, and surface friction for CAD, structural simulation, fluid simulation, and BIM apps.
+</p>
+
+<p>
+  <a href="#what-you-can-look-up"><strong>Materials</strong></a>
+  ·
+  <a href="#quick-start"><strong>Quick Start</strong></a>
+  ·
+  <a href="#building-from-source"><strong>Build</strong></a>
+</p>
+
+<p>
+  <a href="https://github.com/ml-rust/matr/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/ml-rust/matr/ci.yml?branch=main&label=CI" alt="CI status">
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/ml-rust/matr" alt="License: Apache-2.0">
+  </a>
+  <a href="https://discord.gg/jBhFk9kHPg">
+    <img src="https://img.shields.io/discord/1453357769720594543?label=Discord&logo=discord&logoColor=white&color=5865F2" alt="Join the Discord">
+  </a>
 </p>
 
 </div>
 
-## What It Provides
+`matr` gives CAD, FEA, CFD, and BIM tools one reliable source of physical properties so mass, stress, friction, cutting speeds, and visual appearance never disagree.
 
-- **20 built-in solid presets**: Metals (`al_6061_t6`, `steel_1045`, `ss_304`, `ti_6al_4v`, `brass_c360`, `copper_c110`), orthotropic 3D-printed filaments (`pla_fdm`, `petg_fdm`, `abs_fdm`, `pa12_sls`, `pa12_cf_fdm`, `tpu_95a`), hyperelastic elastomers (`silicone_60a`, `nbr_70a`), and AEC/BIM materials (`concrete_c30_37`, `steel_s355`, `timber_c24`, `clt_spruce`, `glazing_double_lowe`, `mineral_wool`).
-- **4 fluid presets**: `water_20c`, `air_20c`, `oil_iso_vg46`, `glycol_50_50`.
-- **12 symmetric tribology pairs**: Static, kinetic, and rolling friction plus restitution for rigid-body contact dynamics.
-- **Leaf dependency footprint**: Depends only on `serde` and `thiserror` so `femr`, `cfdr`, `calibr`, and `aecr` share one `MaterialId` with zero cycles.
+- **Lightweight**: Depends only on `serde` and `thiserror`. Zero GPU or solver dependencies.
+- **Safe & deterministic**: Enforces `unsafe_code = "forbid"`, zero-panic Clippy rules, and deterministic `BTreeMap` lookups.
+- **Physically checked**: Rejects invalid material constants before they reach a solver.
+
+## What You Can Look Up
+
+| Group | Built-in Presets | What It Covers |
+| --- | --- | --- |
+| **Metals** | `al_6061_t6`, `steel_1045`, `ss_304`, `ti_6al_4v`, `brass_c360`, `copper_c110` | Stiffness, yield strength, density, heat transfer, cutting speeds, appearance |
+| **3D-Printed Plastics** | `pla_fdm`, `petg_fdm`, `abs_fdm`, `pa12_sls`, `pa12_cf_fdm`, `tpu_95a` | Different strength along print layers vs across layers, infill adjustment |
+| **Rubbers & Gaskets** | `silicone_60a`, `nbr_70a` | Large-stretch elasticity for O-rings, mounts, and seals |
+| **Building Materials** | `concrete_c30_37`, `steel_s355`, `timber_c24`, `clt_spruce`, `glazing_double_lowe`, `mineral_wool` | Structural properties, window heat transfer, embodied carbon |
+| **Fluids** | `water_20c`, `air_20c`, `oil_iso_vg46`, `glycol_50_50` | Density, viscosity, compressibility, vapor pressure, heat capacity |
+| **Surface Friction** | 12 dry and lubricated pairs | Static, sliding, and rolling friction plus bounce for contact physics |
+
+## Quick Start
+
+```rust
+use matr::{MaterialId, MaterialRegistry};
+
+let registry = MaterialRegistry::with_builtin_presets()?;
+let aluminum = registry.solid(&MaterialId::new("al_6061_t6"))?;
+let brass_on_pla = registry.tribology(
+    &MaterialId::new("brass_c360"),
+    &MaterialId::new("pla_fdm"),
+    false,
+);
+```
+
+## Building from Source
+
+Requires Rust 1.95 or newer:
+
+```sh
+git clone https://github.com/ml-rust/matr.git
+cd matr
+cargo nextest run
+```
 
 ## License
 
-Apache-2.0.
+Apache License 2.0. See [LICENSE](LICENSE).
