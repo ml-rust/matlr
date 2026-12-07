@@ -7,8 +7,13 @@ license = "Apache-2.0"
 repository = "https://github.com/ml-rust/matlr"
 description = "Engineering materials, fluids, and surface-friction library for CAD, FEA, CFD, and BIM."
 
+[features]
+default = []
+json = ["dep:serde_json"]
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", optional = true }
 thiserror = "2.0"
 
 [lints.rust]
