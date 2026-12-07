@@ -850,6 +850,7 @@ impl ProjectSnapshot {
         }
     }
 
+    #[cfg(feature = "json")]
     fn sort_storage(&mut self) {
         self.overrides
             .sort_by(|a, b| override_sort_key(a).cmp(&override_sort_key(b)));
