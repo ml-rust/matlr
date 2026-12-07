@@ -1,0 +1,24 @@
+[package]
+name = "matr"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/ml-rust/matr"
+description = "Engineering material, fluid, and tribology library for FEM, CFD, calibration, and AEC."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
