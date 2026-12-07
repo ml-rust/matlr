@@ -73,12 +73,11 @@ impl PackDependency {
                 });
             }
         }
-        if let Some(ref digest) = self.pinned_digest
-            && digest.trim().is_empty()
-        {
-            return Err(CatalogError::MissingData {
-                item: format!("PackDependency[{}].pinned_digest", self.pack_id),
-            });
+        if let Some(ref digest) = self.pinned_digest {
+            validate_sha256_digest(
+                digest,
+                &format!("PackDependency[{}].pinned_digest", self.pack_id),
+            )?;
         }
         Ok(())
     }
@@ -142,12 +141,16 @@ impl PackManifest {
         let mut seen_ns = BTreeSet::new();
         for ns in &self.namespaces {
             validate_reverse_dns("namespace", ns)?;
-            if !seen_ns.insert(ns.as_str()) {
+            if let Some(conflict) = find_overlapping_namespace_in_set(&seen_ns, ns) {
                 return Err(CatalogError::NamespaceConflict {
                     namespace: ns.clone(),
-                    reason: format!("duplicate namespace `{ns}` in pack `{}`", self.pack_id),
+                    reason: format!(
+                        "namespace `{ns}` conflicts with `{conflict}` in pack `{}`",
+                        self.pack_id
+                    ),
                 });
             }
+            let _ = seen_ns.insert(ns.as_str());
         }
 
         let mut seen_jur = BTreeSet::new();
@@ -190,12 +193,8 @@ impl PackManifest {
             }
         }
 
-        if let Some(ref digest) = self.digest
-            && digest.trim().is_empty()
-        {
-            return Err(CatalogError::MissingData {
-                item: "PackManifest.digest".to_owned(),
-            });
+        if let Some(ref digest) = self.digest {
+            validate_sha256_digest(digest, "PackManifest.digest")?;
         }
         if let Some(ref desc) = self.description
             && desc.trim().is_empty()
@@ -392,6 +391,7 @@ impl CatalogRecord {
                 item: "CatalogRecord.grade".to_owned(),
             });
         }
+        self.form.validate()?;
         self.lifecycle.validate()?;
         self.labels.validate()?;
         self.synonyms.validate()?;
@@ -481,6 +481,11 @@ impl CatalogPack {
     /// Validates schema compatibility, manifest, namespace ownership, uniqueness, evidence links,
     /// required extension definitions, and optional content digest.
     pub fn validate(&self) -> CatalogResult<()> {
+        self.validate_and_digest().map(|_| ())
+    }
+
+    /// Validates the pack and returns its canonical SHA-256 content digest in a single pass.
+    pub fn validate_and_digest(&self) -> CatalogResult<String> {
         self.manifest.validate()?;
 
         for (key, ev) in &self.evidence {
@@ -570,18 +575,18 @@ impl CatalogPack {
             }
         }
 
-        if let Some(ref expected) = self.manifest.digest {
-            let actual = self.compute_digest()?;
-            if expected != &actual {
-                return Err(CatalogError::DigestMismatch {
-                    subject: self.manifest.pack_id.clone(),
-                    expected: expected.clone(),
-                    actual,
-                });
-            }
+        let actual = self.compute_digest()?;
+        if let Some(ref expected) = self.manifest.digest
+            && expected != &actual
+        {
+            return Err(CatalogError::DigestMismatch {
+                subject: self.manifest.pack_id.clone(),
+                expected: expected.clone(),
+                actual,
+            });
         }
 
-        Ok(())
+        Ok(actual)
     }
 
     /// Parses a `CatalogPack` from a JSON string.
@@ -643,6 +648,54 @@ pub(crate) fn namespace_covers(owner_ns: &str, record_ns: &str) -> bool {
         || record_ns
             .strip_prefix(owner_ns)
             .is_some_and(|rest| rest.starts_with('.'))
+}
+
+fn find_overlapping_namespace_in_set<'a>(seen: &BTreeSet<&'a str>, ns: &str) -> Option<&'a str> {
+    if let Some(&existing) = seen.get(ns) {
+        return Some(existing);
+    }
+    for (idx, _) in ns.match_indices('.') {
+        if let Some(&existing) = seen.get(&ns[..idx]) {
+            return Some(existing);
+        }
+    }
+    let desc_prefix = format!("{ns}.");
+    if let Some(&existing) = seen
+        .range::<str, _>((
+            std::ops::Bound::Included(desc_prefix.as_str()),
+            std::ops::Bound::Unbounded,
+        ))
+        .next()
+        && existing.starts_with(&desc_prefix)
+    {
+        return Some(existing);
+    }
+    None
+}
+
+pub(crate) fn validate_sha256_digest(raw: &str, label: &str) -> CatalogResult<()> {
+    if raw.trim().is_empty() {
+        return Err(CatalogError::MissingData {
+            item: label.to_owned(),
+        });
+    }
+    let Some(hex) = raw.strip_prefix("sha256:") else {
+        return Err(CatalogError::PackValidation {
+            pack: label.to_owned(),
+            reason: "digest must start with `sha256:`".to_owned(),
+        });
+    };
+    if hex.len() != 64
+        || !hex
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err(CatalogError::PackValidation {
+            pack: label.to_owned(),
+            reason: "digest must be `sha256:` followed by 64 lowercase ASCII hex digits".to_owned(),
+        });
+    }
+    Ok(())
 }
 
 pub(crate) fn validate_reverse_dns(kind: &str, value: &str) -> CatalogResult<()> {
@@ -1526,14 +1579,30 @@ mod tests {
         // manifest.digest is excluded from digest calculation.
         pack.manifest.digest = Some(digest_a.clone());
         pack.validate()?;
+        assert_eq!(pack.validate_and_digest()?, digest_a);
 
         // Mismatched digest fails with DigestMismatch.
         let mut bad_digest_pack = pack.clone();
-        bad_digest_pack.manifest.digest = Some("sha256:0000".to_owned());
+        bad_digest_pack.manifest.digest = Some(format!("sha256:{}", "0".repeat(64)));
         assert!(matches!(
             bad_digest_pack.validate(),
             Err(CatalogError::DigestMismatch { .. })
         ));
+
+        // Malformed digests fail validation before digest comparison.
+        for bad_fmt in [
+            "sha256:0000".to_owned(),
+            format!("sha256:{}", "A".repeat(64)),
+            format!("md5:{}", "a".repeat(32)),
+            "   ".to_owned(),
+        ] {
+            let mut malformed = pack.clone();
+            malformed.manifest.digest = Some(bad_fmt);
+            assert!(matches!(
+                malformed.validate(),
+                Err(CatalogError::PackValidation { .. } | CatalogError::MissingData { .. })
+            ));
+        }
 
         // -0.0 normalizes to +0.0 for canonical digest calculation.
         let mut pack_pos_zero = sample_pack()?;
@@ -1626,6 +1695,47 @@ mod tests {
         let mut unknown_val = sample_pack()?;
         unknown_val.records[0].observations[0].value = PropertyValue::Unknown;
         unknown_val.validate()?;
+
+        // Self-overlapping parent-child namespaces in manifest fail with NamespaceConflict.
+        for pair in [
+            vec![
+                "org.mlrust.steels".to_owned(),
+                "org.mlrust.steels.sub".to_owned(),
+            ],
+            vec![
+                "org.mlrust.steels.sub".to_owned(),
+                "org.mlrust.steels".to_owned(),
+            ],
+        ] {
+            let mut self_overlap = sample_pack()?;
+            self_overlap.manifest.namespaces = pair;
+            assert!(matches!(
+                self_overlap.validate(),
+                Err(CatalogError::NamespaceConflict { .. })
+            ));
+        }
+
+        // Malformed pinned_digest on dependency fails validation.
+        let mut bad_dep = sample_pack()?;
+        bad_dep.manifest.dependencies.push(PackDependency {
+            pack_id: "org.mlrust.base".to_owned(),
+            min_version: PackReleaseVersion::new(1, 0, 0, None)?,
+            max_version: None,
+            pinned_version: None,
+            pinned_digest: Some("sha256:short".to_owned()),
+        });
+        assert!(matches!(
+            bad_dep.validate(),
+            Err(CatalogError::PackValidation { .. })
+        ));
+
+        // Blank ProductForm::Custom on CatalogRecord fails validation.
+        let mut bad_form = sample_pack()?;
+        bad_form.records[0].form = ProductForm::Custom("  ".to_owned());
+        assert!(matches!(
+            bad_form.validate(),
+            Err(CatalogError::MissingData { .. })
+        ));
         Ok(())
     }
 
