@@ -5,7 +5,6 @@ edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
 repository = "https://github.com/ml-rust/matlr"
-homepage = "https://github.com/ml-rust/matlr"
 readme = "README.md"
 description = "Engineering materials, fluids, and surface-friction library for CAD, FEA, CFD, 3D printing, and BIM."
 keywords = ["materials", "cad", "fea", "cfd", "engineering"]
