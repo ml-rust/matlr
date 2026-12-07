@@ -1,5 +1,6 @@
 //! Physical dimensions, engineering quantity kinds, SI unit conversion, and mathematical intervals.
 
+use std::borrow::Cow;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -215,7 +216,7 @@ impl QuantityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnitSpec {
     /// Canonical unit symbol (e.g. `MPa`, `degC`, `deltaC`).
-    pub symbol: String,
+    pub symbol: Cow<'static, str>,
     /// Physical SI dimension.
     pub dimension: Dimension,
     /// Multiplicative factor applied before `offset_to_si` when converting to SI.
@@ -229,40 +230,49 @@ pub struct UnitSpec {
 impl UnitSpec {
     /// Looks up a built-in engineering unit specification by canonical symbol.
     pub fn from_symbol(symbol: &str) -> CatalogResult<Self> {
-        let (dim, scale, offset, affine) = match symbol {
-            "m" => (Dimension::LENGTH, 1.0, 0.0, false),
-            "mm" => (Dimension::LENGTH, 1e-3, 0.0, false),
-            "in" => (Dimension::LENGTH, 0.0254, 0.0, false),
-            "Pa" => (Dimension::STRESS, 1.0, 0.0, false),
-            "kPa" => (Dimension::STRESS, 1e3, 0.0, false),
-            "MPa" => (Dimension::STRESS, 1e6, 0.0, false),
-            "GPa" => (Dimension::STRESS, 1e9, 0.0, false),
-            "psi" => (Dimension::STRESS, 6_894.757_293_168_361, 0.0, false),
-            "ksi" => (Dimension::STRESS, 6_894_757.293_168_361, 0.0, false),
-            "kg/m3" => (Dimension::DENSITY, 1.0, 0.0, false),
-            "g/cm3" => (Dimension::DENSITY, 1_000.0, 0.0, false),
-            "K" => (Dimension::TEMPERATURE, 1.0, 0.0, false),
-            "degC" => (Dimension::TEMPERATURE, 1.0, 273.15, true),
+        let (canonical, dim, scale, offset, affine) = match symbol {
+            "m" => ("m", Dimension::LENGTH, 1.0, 0.0, false),
+            "mm" => ("mm", Dimension::LENGTH, 1e-3, 0.0, false),
+            "in" => ("in", Dimension::LENGTH, 0.0254, 0.0, false),
+            "ft" => ("ft", Dimension::LENGTH, 0.3048, 0.0, false),
+            "Pa" => ("Pa", Dimension::STRESS, 1.0, 0.0, false),
+            "kPa" => ("kPa", Dimension::STRESS, 1e3, 0.0, false),
+            "MPa" => ("MPa", Dimension::STRESS, 1e6, 0.0, false),
+            "GPa" => ("GPa", Dimension::STRESS, 1e9, 0.0, false),
+            "psi" => ("psi", Dimension::STRESS, 6_894.757_293_168_361, 0.0, false),
+            "ksi" => ("ksi", Dimension::STRESS, 6_894_757.293_168_361, 0.0, false),
+            "kg/m3" => ("kg/m3", Dimension::DENSITY, 1.0, 0.0, false),
+            "g/cm3" => ("g/cm3", Dimension::DENSITY, 1_000.0, 0.0, false),
+            "lb/ft3" => (
+                "lb/ft3",
+                Dimension::DENSITY,
+                16.018_463_373_960_138,
+                0.0,
+                false,
+            ),
+            "K" => ("K", Dimension::TEMPERATURE, 1.0, 0.0, false),
+            "degC" => ("degC", Dimension::TEMPERATURE, 1.0, 273.15, true),
             "degF" => (
+                "degF",
                 Dimension::TEMPERATURE,
                 5.0 / 9.0,
                 459.67 * (5.0 / 9.0),
                 true,
             ),
-            "deltaK" => (Dimension::TEMPERATURE, 1.0, 0.0, false),
-            "deltaC" => (Dimension::TEMPERATURE, 1.0, 0.0, false),
-            "deltaF" => (Dimension::TEMPERATURE, 5.0 / 9.0, 0.0, false),
-            "W/(m*K)" => (Dimension::THERMAL_CONDUCTIVITY, 1.0, 0.0, false),
-            "J/(kg*K)" => (Dimension::SPECIFIC_HEAT, 1.0, 0.0, false),
-            "1/K" => (Dimension::THERMAL_EXPANSION, 1.0, 0.0, false),
-            "Pa*s" => (Dimension::DYNAMIC_VISCOSITY, 1.0, 0.0, false),
-            "mPa*s" => (Dimension::DYNAMIC_VISCOSITY, 1e-3, 0.0, false),
-            "mm2/s" => (Dimension::KINEMATIC_VISCOSITY, 1e-6, 0.0, false),
-            "J" => (Dimension::ENERGY, 1.0, 0.0, false),
-            "s" => (Dimension::TIME, 1.0, 0.0, false),
-            "days" => (Dimension::TIME, 86_400.0, 0.0, false),
-            "1" => (Dimension::DIMENSIONLESS, 1.0, 0.0, false),
-            "%" => (Dimension::DIMENSIONLESS, 0.01, 0.0, false),
+            "deltaK" => ("deltaK", Dimension::TEMPERATURE, 1.0, 0.0, false),
+            "deltaC" => ("deltaC", Dimension::TEMPERATURE, 1.0, 0.0, false),
+            "deltaF" => ("deltaF", Dimension::TEMPERATURE, 5.0 / 9.0, 0.0, false),
+            "W/(m*K)" => ("W/(m*K)", Dimension::THERMAL_CONDUCTIVITY, 1.0, 0.0, false),
+            "J/(kg*K)" => ("J/(kg*K)", Dimension::SPECIFIC_HEAT, 1.0, 0.0, false),
+            "1/K" => ("1/K", Dimension::THERMAL_EXPANSION, 1.0, 0.0, false),
+            "Pa*s" => ("Pa*s", Dimension::DYNAMIC_VISCOSITY, 1.0, 0.0, false),
+            "mPa*s" => ("mPa*s", Dimension::DYNAMIC_VISCOSITY, 1e-3, 0.0, false),
+            "mm2/s" => ("mm2/s", Dimension::KINEMATIC_VISCOSITY, 1e-6, 0.0, false),
+            "J" => ("J", Dimension::ENERGY, 1.0, 0.0, false),
+            "s" => ("s", Dimension::TIME, 1.0, 0.0, false),
+            "days" => ("days", Dimension::TIME, 86_400.0, 0.0, false),
+            "1" => ("1", Dimension::DIMENSIONLESS, 1.0, 0.0, false),
+            "%" => ("%", Dimension::DIMENSIONLESS, 0.01, 0.0, false),
             _ => {
                 return Err(CatalogError::InvalidUnit {
                     symbol: symbol.to_owned(),
@@ -272,7 +282,7 @@ impl UnitSpec {
         };
 
         Ok(Self {
-            symbol: symbol.to_owned(),
+            symbol: Cow::Borrowed(canonical),
             dimension: dim,
             scale_to_si: scale,
             offset_to_si: offset,
@@ -282,7 +292,7 @@ impl UnitSpec {
 
     /// Returns `true` when this unit represents an absolute temperature scale (`K`, `degC`, `degF`).
     pub fn is_absolute_temperature(&self) -> bool {
-        self.dimension == Dimension::TEMPERATURE && (self.is_affine || self.symbol == "K")
+        self.dimension == Dimension::TEMPERATURE && (self.is_affine || self.symbol.as_ref() == "K")
     }
 
     /// Checks that this unit's dimension and temperature-scale semantics match `kind`.
@@ -296,14 +306,14 @@ impl UnitSpec {
         }
         if matches!(kind, QuantityKind::TemperatureDifference) && self.is_absolute_temperature() {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: "absolute temperature unit cannot represent a temperature difference"
                     .to_owned(),
             });
         }
         if matches!(kind, QuantityKind::AbsoluteTemperature) && !self.is_absolute_temperature() {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: "temperature difference unit cannot represent an absolute temperature"
                     .to_owned(),
             });
@@ -316,18 +326,18 @@ impl UnitSpec {
         self.validate_spec()?;
         if !value.is_finite() {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: format!("value must be finite, got {value}"),
             });
         }
         let si = value * self.scale_to_si + self.offset_to_si;
         if !si.is_finite() {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: "converted SI value is not finite".to_owned(),
             });
         }
-        if (self.is_affine || self.is_absolute_temperature()) && si < 0.0 {
+        if self.is_absolute_temperature() && si < 0.0 {
             return Err(CatalogError::InvalidTemperature {
                 value_k: si,
                 reason: "absolute temperature must be >= 0.0 K".to_owned(),
@@ -341,11 +351,11 @@ impl UnitSpec {
         self.validate_spec()?;
         if !si_value.is_finite() {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: format!("SI value must be finite, got {si_value}"),
             });
         }
-        if (self.is_affine || self.is_absolute_temperature()) && si_value < 0.0 {
+        if self.is_absolute_temperature() && si_value < 0.0 {
             return Err(CatalogError::InvalidTemperature {
                 value_k: si_value,
                 reason: "absolute temperature must be >= 0.0 K".to_owned(),
@@ -354,7 +364,7 @@ impl UnitSpec {
         let out = (si_value - self.offset_to_si) / self.scale_to_si;
         if !out.is_finite() {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: "converted unit value is not finite".to_owned(),
             });
         }
@@ -364,13 +374,13 @@ impl UnitSpec {
     fn validate_spec(&self) -> CatalogResult<()> {
         if self.symbol.trim().is_empty() {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: "unit symbol must not be empty".to_owned(),
             });
         }
         if !self.scale_to_si.is_finite() || self.scale_to_si <= 0.0 {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: format!(
                     "scale_to_si must be finite and > 0, got {}",
                     self.scale_to_si
@@ -379,7 +389,7 @@ impl UnitSpec {
         }
         if !self.offset_to_si.is_finite() {
             return Err(CatalogError::InvalidUnit {
-                symbol: self.symbol.clone(),
+                symbol: self.symbol.as_ref().to_owned(),
                 reason: format!("offset_to_si must be finite, got {}", self.offset_to_si),
             });
         }
@@ -411,8 +421,37 @@ impl UnitValue {
         Ok(Self {
             si_value,
             original_value,
-            original_unit: unit.symbol.clone(),
+            original_unit: unit.symbol.as_ref().to_owned(),
             precision_digits,
+        })
+    }
+
+    /// Converts this value into `target` unit if the SI dimensions match, preserving `precision_digits`.
+    pub fn to_unit(&self, target: &UnitSpec) -> CatalogResult<Self> {
+        let source = self.validate_with_unit()?;
+        if source.dimension != target.dimension {
+            return Err(CatalogError::DimensionMismatch {
+                expected: source.dimension.to_string(),
+                actual: target.dimension.to_string(),
+            });
+        }
+        if source.dimension == Dimension::TEMPERATURE
+            && source.is_absolute_temperature() != target.is_absolute_temperature()
+        {
+            return Err(CatalogError::InvalidUnit {
+                symbol: target.symbol.as_ref().to_owned(),
+                reason: format!(
+                    "cannot convert between absolute temperature (`{}`) and temperature difference (`{}`)",
+                    self.original_unit, target.symbol
+                ),
+            });
+        }
+        let converted = target.from_si(self.si_value)?;
+        Ok(Self {
+            si_value: self.si_value,
+            original_value: converted,
+            original_unit: target.symbol.as_ref().to_owned(),
+            precision_digits: self.precision_digits,
         })
     }
 
@@ -422,6 +461,10 @@ impl UnitValue {
     }
 
     pub(crate) fn validate_dimension(&self) -> CatalogResult<Dimension> {
+        self.validate_with_unit().map(|unit| unit.dimension)
+    }
+
+    fn validate_with_unit(&self) -> CatalogResult<UnitSpec> {
         if !self.si_value.is_finite() || !self.original_value.is_finite() {
             return Err(CatalogError::InvalidUnit {
                 symbol: self.original_unit.clone(),
@@ -429,6 +472,12 @@ impl UnitValue {
             });
         }
         let unit = UnitSpec::from_symbol(&self.original_unit)?;
+        if unit.is_absolute_temperature() && self.si_value < 0.0 {
+            return Err(CatalogError::InvalidTemperature {
+                value_k: self.si_value,
+                reason: "absolute temperature must be >= 0.0 K".to_owned(),
+            });
+        }
         let expected_si = unit.to_si(self.original_value)?;
         let tol = 1e-9 * (1.0 + expected_si.abs());
         if (self.si_value - expected_si).abs() > tol {
@@ -440,7 +489,7 @@ impl UnitValue {
                 ),
             });
         }
-        Ok(unit.dimension)
+        Ok(unit)
     }
 }
 
@@ -706,6 +755,77 @@ mod tests {
         let point = Interval::closed(5.0, 5.0)?;
         assert!(point.contains(5.0));
         assert!(!point.contains(5.0001));
+        Ok(())
+    }
+
+    #[test]
+    fn unit_spec_zero_alloc_ft_lb_ft3_and_to_unit() -> Result<(), Box<dyn std::error::Error>> {
+        let ft = UnitSpec::from_symbol("ft")?;
+        assert!(matches!(ft.symbol, Cow::Borrowed("ft")));
+        assert!((ft.to_si(1.0)? - 0.3048).abs() < 1e-12);
+
+        let lb_ft3 = UnitSpec::from_symbol("lb/ft3")?;
+        assert!(matches!(lb_ft3.symbol, Cow::Borrowed("lb/ft3")));
+        assert!((lb_ft3.to_si(1.0)? - 16.018_463_373_960_138).abs() < 1e-12);
+
+        // Convert ft -> mm preserving precision_digits and SI value.
+        let mm = UnitSpec::from_symbol("mm")?;
+        let length_ft = UnitValue::from_unit(2.0, &ft, Some(4))?;
+        let length_mm = length_ft.to_unit(&mm)?;
+        assert_eq!(length_mm.original_unit, "mm");
+        assert_eq!(length_mm.precision_digits, Some(4));
+        assert!((length_mm.original_value - 609.6).abs() < 1e-9);
+        assert!((length_mm.si_value - length_ft.si_value).abs() < 1e-12);
+        length_mm.validate()?;
+
+        // Convert kg/m3 -> lb/ft3.
+        let kg_m3 = UnitSpec::from_symbol("kg/m3")?;
+        let density_si = UnitValue::from_unit(160.184_633_739_601_38, &kg_m3, Some(5))?;
+        let density_imp = density_si.to_unit(&lb_ft3)?;
+        assert_eq!(density_imp.original_unit, "lb/ft3");
+        assert_eq!(density_imp.precision_digits, Some(5));
+        assert!((density_imp.original_value - 10.0).abs() < 1e-12);
+
+        // Dimension mismatch rejected.
+        assert!(matches!(
+            length_ft.to_unit(&lb_ft3),
+            Err(CatalogError::DimensionMismatch { .. })
+        ));
+
+        // Absolute vs delta temperature conversion rejected.
+        let deg_c = UnitSpec::from_symbol("degC")?;
+        let deg_f = UnitSpec::from_symbol("degF")?;
+        let delta_c = UnitSpec::from_symbol("deltaC")?;
+        let temp_c = UnitValue::from_unit(20.0, &deg_c, Some(2))?;
+        let temp_f = temp_c.to_unit(&deg_f)?;
+        assert!((temp_f.original_value - 68.0).abs() < 1e-11);
+        assert!(matches!(
+            temp_c.to_unit(&delta_c),
+            Err(CatalogError::InvalidUnit { .. })
+        ));
+
+        // Non-temperature affine unit allows negative SI values.
+        let gauge_mpa = UnitSpec {
+            symbol: Cow::Borrowed("MPag"),
+            dimension: Dimension::STRESS,
+            scale_to_si: 1e6,
+            offset_to_si: 101_325.0,
+            is_affine: true,
+        };
+        assert!((gauge_mpa.to_si(-1.0)? - (-898_675.0)).abs() < 1e-9);
+        assert!((gauge_mpa.from_si(-898_675.0)? - (-1.0)).abs() < 1e-12);
+
+        // Reject tiny sub-zero absolute temperature (-5e-10 K) strictly.
+        let sub_zero_k = UnitValue {
+            si_value: -5e-10,
+            original_value: 0.0,
+            original_unit: "K".to_owned(),
+            precision_digits: None,
+        };
+        assert!(matches!(
+            sub_zero_k.validate(),
+            Err(CatalogError::InvalidTemperature { .. })
+        ));
         Ok(())
     }
 }
