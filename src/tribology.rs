@@ -3,6 +3,7 @@
 use std::borrow::Borrow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::fmt;
 
 use serde::de::{SeqAccess, Visitor};
@@ -159,13 +160,18 @@ impl<'de> Deserialize<'de> for TribologyMatrix {
                 let mut pairs = BTreeMap::new();
                 while let Some(entry) = seq.next_element::<TribologyEntry>()? {
                     let key = TribologyKey::new(entry.a, entry.b, entry.lubricated);
-                    if pairs.contains_key(&key) {
-                        return Err(serde::de::Error::custom(format!(
-                            "duplicate canonical tribology key ({}, {}, lubricated={})",
-                            key.a, key.b, key.lubricated
-                        )));
+                    match pairs.entry(key) {
+                        Entry::Vacant(slot) => {
+                            let _ = slot.insert(entry.pair);
+                        }
+                        Entry::Occupied(occupied) => {
+                            let existing = occupied.key();
+                            return Err(serde::de::Error::custom(format!(
+                                "duplicate canonical tribology key ({}, {}, lubricated={})",
+                                existing.a, existing.b, existing.lubricated
+                            )));
+                        }
                     }
-                    let _ = pairs.insert(key, entry.pair);
                 }
                 Ok(TribologyMatrix { pairs })
             }
