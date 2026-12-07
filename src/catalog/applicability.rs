@@ -85,8 +85,11 @@ pub enum ApplicabilityMatch {
 }
 
 impl Applicability {
-    /// Validates all intervals, physical non-negativity domains, and string qualifiers.
+    /// Validates all intervals, physical non-negativity domains, product form, and string qualifiers.
     pub fn validate(&self) -> CatalogResult<()> {
+        if let Some(ref form) = self.form {
+            form.validate()?;
+        }
         if let Some(ref thickness) = self.thickness_m {
             validate_non_neg_interval("thickness_m", thickness)?;
         }
@@ -95,13 +98,19 @@ impl Applicability {
         }
         if let Some(ref temp) = self.temperature_k {
             temp.validate()?;
-            if let Some(lo) = temp.lower.finite_value()
-                && lo < 0.0
-            {
-                return Err(CatalogError::InvalidTemperature {
-                    value_k: lo,
-                    reason: "temperature_k lower bound must be >= 0.0 K".to_owned(),
-                });
+            match temp.lower.finite_value() {
+                None => {
+                    return Err(CatalogError::InvalidInterval {
+                        reason: "temperature_k lower bound must not be unbounded".to_owned(),
+                    });
+                }
+                Some(lo) if lo < 0.0 => {
+                    return Err(CatalogError::InvalidTemperature {
+                        value_k: lo,
+                        reason: "temperature_k lower bound must be >= 0.0 K".to_owned(),
+                    });
+                }
+                _ => {}
             }
         }
         if let Some(ref pressure) = self.pressure_pa {
@@ -283,33 +292,80 @@ impl Applicability {
     }
 }
 
-fn validate_non_neg_interval(name: &str, interval: &Interval) -> CatalogResult<()> {
-    interval.validate()?;
-    if let Some(lo) = interval.lower.finite_value()
-        && lo < 0.0
+impl QueryContext {
+    /// Validates finite physical bounds and optional product form in this query context.
+    pub fn validate(&self) -> CatalogResult<()> {
+        if let Some(ref form) = self.form {
+            form.validate()?;
+        }
+        validate_opt_non_neg("thickness_m", self.thickness_m)?;
+        validate_opt_non_neg("diameter_m", self.diameter_m)?;
+        if let Some(temp_k) = self.temperature_k
+            && (!temp_k.is_finite() || temp_k < 0.0)
+        {
+            return Err(CatalogError::InvalidTemperature {
+                value_k: temp_k,
+                reason: "QueryContext.temperature_k must be finite and >= 0.0 K".to_owned(),
+            });
+        }
+        validate_opt_non_neg("pressure_pa", self.pressure_pa)?;
+        if let Some(moisture) = self.moisture_fraction
+            && (!moisture.is_finite() || !(0.0..=1.0).contains(&moisture))
+        {
+            return Err(CatalogError::UnsupportedCondition {
+                condition: format!(
+                    "QueryContext.moisture_fraction must be finite and within [0.0, 1.0], got {moisture}"
+                ),
+            });
+        }
+        validate_opt_non_neg("reference_age_days", self.reference_age_days)?;
+        Ok(())
+    }
+}
+
+fn validate_opt_non_neg(name: &str, value: Option<f64>) -> CatalogResult<()> {
+    if let Some(v) = value
+        && (!v.is_finite() || v < 0.0)
     {
-        return Err(CatalogError::InvalidInterval {
-            reason: format!("{name} lower bound {lo} must be >= 0.0"),
+        return Err(CatalogError::UnsupportedCondition {
+            condition: format!("QueryContext.{name} must be finite and >= 0.0, got {v}"),
         });
     }
     Ok(())
 }
 
-fn validate_unit_interval(name: &str, interval: &Interval) -> CatalogResult<()> {
+fn validate_non_neg_interval(name: &str, interval: &Interval) -> CatalogResult<()> {
     interval.validate()?;
-    if let Some(lo) = interval.lower.finite_value()
-        && lo < 0.0
-    {
-        return Err(CatalogError::InvalidInterval {
-            reason: format!("{name} lower bound {lo} must be >= 0.0"),
-        });
+    match interval.lower.finite_value() {
+        None => {
+            return Err(CatalogError::InvalidInterval {
+                reason: format!("{name} lower bound must not be unbounded"),
+            });
+        }
+        Some(lo) if lo < 0.0 => {
+            return Err(CatalogError::InvalidInterval {
+                reason: format!("{name} lower bound {lo} must be >= 0.0"),
+            });
+        }
+        _ => {}
     }
-    if let Some(hi) = interval.upper.finite_value()
-        && hi > 1.0
-    {
-        return Err(CatalogError::InvalidInterval {
-            reason: format!("{name} upper bound {hi} must be <= 1.0"),
-        });
+    Ok(())
+}
+
+fn validate_unit_interval(name: &str, interval: &Interval) -> CatalogResult<()> {
+    validate_non_neg_interval(name, interval)?;
+    match interval.upper.finite_value() {
+        None => {
+            return Err(CatalogError::InvalidInterval {
+                reason: format!("{name} upper bound must not be unbounded"),
+            });
+        }
+        Some(hi) if hi > 1.0 => {
+            return Err(CatalogError::InvalidInterval {
+                reason: format!("{name} upper bound {hi} must be <= 1.0"),
+            });
+        }
+        _ => {}
     }
     Ok(())
 }
@@ -479,6 +535,150 @@ mod tests {
             bad_moisture.validate(),
             Err(CatalogError::InvalidInterval { .. })
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn unbounded_physical_domains_and_query_context_validation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::catalog::quantity::Bound;
+
+        // Upper-unbounded intervals are valid for open-ended non-negative domains.
+        let open_upper = Applicability {
+            thickness_m: Some(Interval::new(Bound::Inclusive(0.016), Bound::Unbounded)?),
+            diameter_m: Some(Interval::new(Bound::Exclusive(0.0), Bound::Unbounded)?),
+            temperature_k: Some(Interval::new(Bound::Inclusive(273.15), Bound::Unbounded)?),
+            reference_age_days: Some(Interval::new(Bound::Inclusive(28.0), Bound::Unbounded)?),
+            moisture_fraction: Some(Interval::closed(0.0, 1.0)?),
+            ..Applicability::default()
+        };
+        open_upper.validate()?;
+
+        // Lower Bound::Unbounded must be rejected for physical non-negative fields.
+        for bad in [
+            Applicability {
+                thickness_m: Some(Interval::new(Bound::Unbounded, Bound::Inclusive(0.02))?),
+                ..Applicability::default()
+            },
+            Applicability {
+                diameter_m: Some(Interval::new(Bound::Unbounded, Bound::Inclusive(0.05))?),
+                ..Applicability::default()
+            },
+            Applicability {
+                reference_age_days: Some(Interval::new(Bound::Unbounded, Bound::Inclusive(28.0))?),
+                ..Applicability::default()
+            },
+            Applicability {
+                temperature_k: Some(Interval::new(Bound::Unbounded, Bound::Inclusive(300.0))?),
+                ..Applicability::default()
+            },
+            Applicability {
+                moisture_fraction: Some(Interval::new(Bound::Unbounded, Bound::Inclusive(0.5))?),
+                ..Applicability::default()
+            },
+            Applicability {
+                moisture_fraction: Some(Interval::new(Bound::Inclusive(0.1), Bound::Unbounded)?),
+                ..Applicability::default()
+            },
+        ] {
+            assert!(matches!(
+                bad.validate(),
+                Err(CatalogError::InvalidInterval { .. })
+            ));
+        }
+
+        // Blank ProductForm::Custom rejected on both Applicability and QueryContext.
+        let bad_app_form = Applicability {
+            form: Some(ProductForm::Custom("  ".to_owned())),
+            ..Applicability::default()
+        };
+        assert!(matches!(
+            bad_app_form.validate(),
+            Err(CatalogError::MissingData { .. })
+        ));
+
+        let bad_ctx_form = QueryContext {
+            form: Some(ProductForm::Custom(String::new())),
+            ..QueryContext::default()
+        };
+        assert!(matches!(
+            bad_ctx_form.validate(),
+            Err(CatalogError::MissingData { .. })
+        ));
+
+        // Valid QueryContext passes.
+        let valid_ctx = QueryContext {
+            form: Some(ProductForm::Plate),
+            thickness_m: Some(0.0),
+            diameter_m: Some(0.012),
+            temperature_k: Some(0.0),
+            pressure_pa: Some(0.0),
+            moisture_fraction: Some(1.0),
+            reference_age_days: Some(28.0),
+            ..QueryContext::default()
+        };
+        valid_ctx.validate()?;
+
+        // Negative, NaN, and infinite QueryContext fields fail.
+        for bad_ctx in [
+            QueryContext {
+                thickness_m: Some(-1e-6),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                thickness_m: Some(f64::NAN),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                diameter_m: Some(f64::INFINITY),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                pressure_pa: Some(-1.0),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                reference_age_days: Some(-0.5),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                moisture_fraction: Some(1.01),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                moisture_fraction: Some(-0.01),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                moisture_fraction: Some(f64::NAN),
+                ..QueryContext::default()
+            },
+        ] {
+            assert!(matches!(
+                bad_ctx.validate(),
+                Err(CatalogError::UnsupportedCondition { .. })
+            ));
+        }
+
+        for bad_temp_ctx in [
+            QueryContext {
+                temperature_k: Some(-0.1),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                temperature_k: Some(f64::NAN),
+                ..QueryContext::default()
+            },
+            QueryContext {
+                temperature_k: Some(f64::NEG_INFINITY),
+                ..QueryContext::default()
+            },
+        ] {
+            assert!(matches!(
+                bad_temp_ctx.validate(),
+                Err(CatalogError::InvalidTemperature { .. })
+            ));
+        }
         Ok(())
     }
 }

@@ -522,6 +522,20 @@ pub enum ProductForm {
     Custom(String),
 }
 
+impl ProductForm {
+    /// Validates that `ProductForm::Custom` is non-empty and not whitespace-only.
+    pub fn validate(&self) -> CatalogResult<()> {
+        if let Self::Custom(name) = self
+            && name.trim().is_empty()
+        {
+            return Err(CatalogError::MissingData {
+                item: "ProductForm::Custom".to_owned(),
+            });
+        }
+        Ok(())
+    }
+}
+
 /// Publication and solver-readiness lifecycle state of a catalog record.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum LifecycleState {
@@ -789,6 +803,21 @@ mod tests {
             role: StandardRole::Normative,
         };
         std_ref.validate()?;
+        Ok(())
+    }
+
+    #[test]
+    fn product_form_validation_rejects_blank_custom() -> Result<(), Box<dyn std::error::Error>> {
+        ProductForm::Plate.validate()?;
+        ProductForm::Custom("LaminatePanel".to_owned()).validate()?;
+        assert!(matches!(
+            ProductForm::Custom(String::new()).validate(),
+            Err(CatalogError::MissingData { .. })
+        ));
+        assert!(matches!(
+            ProductForm::Custom("  \t\n ".to_owned()).validate(),
+            Err(CatalogError::MissingData { .. })
+        ));
         Ok(())
     }
 }
