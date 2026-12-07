@@ -99,12 +99,12 @@ Two independent CC0-1.0 packs ship under `packs/` and load in any order via `Mat
 
 | Pack | Namespace | Records | Coverage Summary |
 | --- | --- | --- | --- |
-| [international-p0](packs/international-p0/pack.json) | `org.mlrust.matlr.intl` | 27 | `EN 10025-2:2019`, `ASTM A36/A36M`, `EN 206`, `ASTM B209/B209M`, `ASTM B221`, `ASTM A240/A240M` |
-| [malaysia-p0](packs/malaysia-p0/pack.json) | `org.mlrust.matlr.my` | 4 | `MS 146:2014` (`B500A`, `B500B`, `B500C`), `MS EN 206:2016` (`C30/37`), `MY` profile, `ms-MY` labels |
+| [international](packs/international/pack.json) | `org.mlrust.matlr.intl` | 27 | `EN 10025-2:2019`, `ASTM A36/A36M`, `BS EN 206-1`, `ASTM B209/B209M`, `ASTM B221`, `ASTM A240/A240M` |
+| [malaysia](packs/malaysia/pack.json) | `org.mlrust.matlr.my` | 4 | `MS 146:2014` (`B500A`, `B500B`, `B500C`), `MS EN 206:2016` (`C30/37`), `MY` profile, `ms-MY` labels |
 
-- **Solver-ready P0 records**: `en10025_2_s355j2_plate` provides thickness-qualified yield bands (`<= 16 mm`, `(16, 40] mm`) plus isotropic elastic and mass constants. `astm_b221_6061_t6_extrusion` provides isotropic elastic and mass constants.
+- **Solver-ready records**: `en10025_2_s355j2_plate` provides thickness-qualified yield bands (`<= 16 mm`, `(16, 40] mm`) plus isotropic elastic and mass constants. `astm_b221_6061_t6_extrusion` provides isotropic elastic and mass constants.
 - **Partial public excerpt**: `concrete_class_c30_37` stays `Indexed` and stores distinct `CompressiveStrengthCylinder` (`30 MPa`) and `CompressiveStrengthCube` (`37 MPa`) observations.
-- **Indexed P0 records**: Entries without permitted public numerical tables stay `Indexed` with `RedistributionStatus::Restricted` evidence and `PropertyValue::Unknown`.
+- **Indexed records**: Entries without permitted public numerical tables stay `Indexed` with `RedistributionStatus::Restricted` evidence and `PropertyValue::Unknown`.
 - **Adding packs**: Read [CONTRIBUTING.md](CONTRIBUTING.md) to add materials, localized terms, or jurisdiction profiles without modifying Rust source files.
 
 ## Building from Source

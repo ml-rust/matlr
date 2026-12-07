@@ -17,7 +17,7 @@ Every pack owns one or more reverse-DNS namespaces. Every record ID uses `<names
 
 | Identifier | Syntax Rule | Example |
 | --- | --- | --- |
-| `pack_id` | Two or more dot-separated `[a-z0-9-]+` segments | `org.mlrust.matlr.intl-p0` |
+| `pack_id` | Two or more dot-separated `[a-z0-9-]+` segments | `org.mlrust.matlr.international` |
 | `namespace` | Reverse-DNS prefix unique across loaded packs | `org.mlrust.matlr.intl` |
 | `id` (`QualifiedId`) | `<namespace>:<slug>` where `<slug>` starts with `[a-z0-9]` | `org.mlrust.matlr.intl:en10025_2_s355j2_plate` |
 | `slug` | ASCII `[a-z0-9_-]+` with leading `[a-z0-9]` | `en10025_2_s355j2_plate` |
