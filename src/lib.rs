@@ -1,5 +1,5 @@
-//! Pure-Rust engineering material, fluid, and tribology library shared across
-//! `femr`, `cfdr`, `calibr`, and `aecr`.
+//! Pure-Rust engineering material, fluid, and tribology library for
+//! CAD, FEA, CFD, and BIM tools.
 //!
 //! Provides:
 //! - Linear isotropic and orthotropic elasticity with Sylvester positive-definiteness
