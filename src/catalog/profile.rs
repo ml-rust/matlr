@@ -1192,6 +1192,7 @@ mod tests {
                 base_color_rgb: [0.80, 0.82, 0.85],
                 metallic: 0.95,
                 roughness: 0.28,
+                ..PbrAppearance::default()
             },
         );
         let solid = to_solid_material(&catalog, &id, None, &ctx, None, None, &inputs)?;
@@ -1278,6 +1279,7 @@ mod tests {
                 base_color_rgb: [0.5, 0.5, 0.5],
                 metallic: 0.9,
                 roughness: 0.3,
+                ..PbrAppearance::default()
             },
         );
         assert!(matches!(
@@ -1498,6 +1500,7 @@ mod tests {
                 base_color_rgb: [0.8, 0.8, 0.8],
                 metallic: 0.9,
                 roughness: 0.3,
+                ..PbrAppearance::default()
             },
         );
 
@@ -1520,6 +1523,7 @@ mod tests {
                 base_color_rgb: [0.8, 0.8, 0.8],
                 metallic: 1.5,
                 roughness: 0.3,
+                ..PbrAppearance::default()
             },
         );
         assert!(matches!(
@@ -1533,6 +1537,7 @@ mod tests {
                 base_color_rgb: [0.8, 0.8, 0.8],
                 metallic: 0.9,
                 roughness: 0.3,
+                ..PbrAppearance::default()
             },
         );
         assert!(matches!(
@@ -1727,6 +1732,7 @@ mod tests {
             base_color_rgb: [0.8, 0.8, 0.8],
             metallic: 0.9,
             roughness: 0.3,
+            ..PbrAppearance::default()
         };
 
         for bad_locale in ["", "   ", "en--us", "en us", "en/us"] {

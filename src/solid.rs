@@ -547,6 +547,14 @@ impl MachinabilitySpec {
     }
 }
 
+const fn default_ior() -> f32 {
+    1.5
+}
+
+const fn default_clearcoat_roughness() -> f32 {
+    0.1
+}
+
 /// Physically based rendering (PBR) surface appearance parameters.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PbrAppearance {
@@ -556,16 +564,74 @@ pub struct PbrAppearance {
     pub metallic: f32,
     /// Surface roughness factor in `[0.0, 1.0]`.
     pub roughness: f32,
+    /// Index of refraction in `[1.0, 4.0]` (default `1.5`).
+    #[serde(default = "default_ior")]
+    pub ior: f32,
+    /// Dielectric transmission weight in `[0.0, 1.0]` (default `0.0`).
+    #[serde(default)]
+    pub transmission: f32,
+    /// Clearcoat layer weight in `[0.0, 1.0]` (default `0.0`).
+    #[serde(default)]
+    pub clearcoat: f32,
+    /// Clearcoat microfacet roughness in `[0.0, 1.0]` (default `0.1`).
+    #[serde(default = "default_clearcoat_roughness")]
+    pub clearcoat_roughness: f32,
+    /// Brushed or anisotropic highlight strength in `[-1.0, 1.0]` (default `0.0`).
+    #[serde(default)]
+    pub anisotropy: f32,
+}
+
+impl Default for PbrAppearance {
+    fn default() -> Self {
+        Self {
+            base_color_rgb: [0.8, 0.8, 0.8],
+            metallic: 0.0,
+            roughness: 0.5,
+            ior: default_ior(),
+            transmission: 0.0,
+            clearcoat: 0.0,
+            clearcoat_roughness: default_clearcoat_roughness(),
+            anisotropy: 0.0,
+        }
+    }
 }
 
 impl PbrAppearance {
-    /// Validates PBR channel bounds.
+    /// Computes the Schlick normal-incidence dielectric reflectance `F0 = ((ior - 1) / (ior + 1))^2`.
+    ///
+    /// Assumes `ior` is validated in `[1.0, 4.0]`. Non-finite `ior` yields `NaN`.
+    pub fn dielectric_f0(&self) -> f32 {
+        ((self.ior - 1.0) / (self.ior + 1.0)).powi(2)
+    }
+
+    /// Validates PBR channel and optical parameter bounds.
     pub fn validate(&self) -> Result<()> {
         for &c in &self.base_color_rgb {
             check_unit_range("base_color_rgb", f64::from(c))?;
         }
         check_unit_range("metallic", f64::from(self.metallic))?;
         check_unit_range("roughness", f64::from(self.roughness))?;
+        let ior = f64::from(self.ior);
+        check_finite("ior", ior)?;
+        if !(1.0..=4.0).contains(&ior) {
+            return Err(MatrError::OutOfRange {
+                name: "ior",
+                value: ior,
+                expected: "1.0..=4.0",
+            });
+        }
+        check_unit_range("transmission", f64::from(self.transmission))?;
+        check_unit_range("clearcoat", f64::from(self.clearcoat))?;
+        check_unit_range("clearcoat_roughness", f64::from(self.clearcoat_roughness))?;
+        let anisotropy = f64::from(self.anisotropy);
+        check_finite("anisotropy", anisotropy)?;
+        if !(-1.0..=1.0).contains(&anisotropy) {
+            return Err(MatrError::OutOfRange {
+                name: "anisotropy",
+                value: anisotropy,
+                expected: "-1.0..=1.0",
+            });
+        }
         Ok(())
     }
 }
@@ -632,6 +698,194 @@ impl SolidMaterial {
             mach.validate()?;
         }
         self.appearance.validate()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pbr_appearance_default_and_dielectric_f0() -> Result<()> {
+        let default = PbrAppearance::default();
+        default.validate()?;
+        assert_eq!(default.base_color_rgb, [0.8, 0.8, 0.8]);
+        assert_eq!(default.metallic, 0.0);
+        assert_eq!(default.roughness, 0.5);
+        assert_eq!(default.ior, 1.5);
+        assert_eq!(default.transmission, 0.0);
+        assert_eq!(default.clearcoat, 0.0);
+        assert_eq!(default.clearcoat_roughness, 0.1);
+        assert_eq!(default.anisotropy, 0.0);
+
+        assert!((default.dielectric_f0() - 0.04).abs() < 1e-6);
+
+        let air = PbrAppearance {
+            ior: 1.0,
+            ..PbrAppearance::default()
+        };
+        air.validate()?;
+        assert_eq!(air.dielectric_f0(), 0.0);
+        Ok(())
+    }
+
+    #[test]
+    fn pbr_appearance_validate_rejects_out_of_range_and_nan() {
+        let cases = [
+            PbrAppearance {
+                base_color_rgb: [-0.01, 0.5, 0.5],
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                base_color_rgb: [0.5, 1.01, 0.5],
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                metallic: -0.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                metallic: 1.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                roughness: -0.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                roughness: 1.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                ior: 0.99,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                ior: 4.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                transmission: -0.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                transmission: 1.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                clearcoat: -0.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                clearcoat: 1.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                clearcoat_roughness: -0.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                clearcoat_roughness: 1.05,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                anisotropy: 1.01,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                anisotropy: -1.01,
+                ..PbrAppearance::default()
+            },
+        ];
+        for appearance in cases {
+            assert!(matches!(
+                appearance.validate(),
+                Err(MatrError::OutOfRange { .. })
+            ));
+        }
+
+        let non_finite_cases = [
+            PbrAppearance {
+                base_color_rgb: [f32::NAN, 0.5, 0.5],
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                base_color_rgb: [0.5, 0.5, f32::INFINITY],
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                metallic: f32::NAN,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                roughness: f32::NEG_INFINITY,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                ior: f32::NAN,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                ior: f32::INFINITY,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                ior: f32::NEG_INFINITY,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                transmission: f32::NAN,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                transmission: f32::INFINITY,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                clearcoat: f32::NAN,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                clearcoat_roughness: f32::NAN,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                anisotropy: f32::NAN,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                anisotropy: f32::INFINITY,
+                ..PbrAppearance::default()
+            },
+            PbrAppearance {
+                anisotropy: f32::NEG_INFINITY,
+                ..PbrAppearance::default()
+            },
+        ];
+        for appearance in non_finite_cases {
+            assert!(matches!(
+                appearance.validate(),
+                Err(MatrError::NonFiniteParameter { .. })
+            ));
+        }
+    }
+
+    #[cfg(feature = "json")]
+    #[test]
+    fn pbr_appearance_serde_legacy_three_field_defaults()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let legacy_json = r#"{"base_color_rgb":[0.8,0.82,0.85],"metallic":0.95,"roughness":0.28}"#;
+        let parsed: PbrAppearance = serde_json::from_str(legacy_json)?;
+        parsed.validate()?;
+        assert_eq!(parsed.base_color_rgb, [0.8, 0.82, 0.85]);
+        assert_eq!(parsed.metallic, 0.95);
+        assert_eq!(parsed.roughness, 0.28);
+        assert_eq!(parsed.ior, 1.5);
+        assert_eq!(parsed.transmission, 0.0);
+        assert_eq!(parsed.clearcoat, 0.0);
+        assert_eq!(parsed.clearcoat_roughness, 0.1);
+        assert_eq!(parsed.anisotropy, 0.0);
         Ok(())
     }
 }

@@ -206,6 +206,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.80, 0.82, 0.85],
                 metallic: 0.95,
                 roughness: 0.28,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.35,
             },
         });
 
@@ -248,6 +253,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.56, 0.58, 0.60],
                 metallic: 0.92,
                 roughness: 0.35,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.30,
             },
         });
 
@@ -290,6 +300,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.76, 0.77, 0.78],
                 metallic: 0.96,
                 roughness: 0.22,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.45,
             },
         });
 
@@ -332,6 +347,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.64, 0.62, 0.59],
                 metallic: 0.90,
                 roughness: 0.32,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.35,
             },
         });
 
@@ -374,6 +394,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.85, 0.72, 0.34],
                 metallic: 0.95,
                 roughness: 0.24,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.40,
             },
         });
 
@@ -416,6 +441,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.92, 0.56, 0.41],
                 metallic: 0.97,
                 roughness: 0.20,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.35,
             },
         });
     }
@@ -477,6 +507,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.90, 0.90, 0.88],
                 metallic: 0.0,
                 roughness: 0.45,
+                ior: 1.46,
+                transmission: 0.0,
+                clearcoat: 0.25,
+                clearcoat_roughness: 0.20,
+                anisotropy: 0.0,
             },
         });
 
@@ -536,6 +571,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.22, 0.48, 0.72],
                 metallic: 0.0,
                 roughness: 0.30,
+                ior: 1.57,
+                transmission: 0.0,
+                clearcoat: 0.35,
+                clearcoat_roughness: 0.15,
+                anisotropy: 0.0,
             },
         });
 
@@ -595,6 +635,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.16, 0.16, 0.18],
                 metallic: 0.0,
                 roughness: 0.42,
+                ior: 1.54,
+                transmission: 0.0,
+                clearcoat: 0.20,
+                clearcoat_roughness: 0.25,
+                anisotropy: 0.0,
             },
         });
 
@@ -654,6 +699,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.35, 0.36, 0.38],
                 metallic: 0.0,
                 roughness: 0.65,
+                ior: 1.53,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.0,
             },
         });
 
@@ -713,6 +763,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.12, 0.12, 0.13],
                 metallic: 0.05,
                 roughness: 0.55,
+                ior: 1.53,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.15,
             },
         });
 
@@ -775,6 +830,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.18, 0.18, 0.20],
                 metallic: 0.0,
                 roughness: 0.50,
+                ior: 1.50,
+                transmission: 0.0,
+                clearcoat: 0.10,
+                clearcoat_roughness: 0.30,
+                anisotropy: 0.0,
             },
         });
     }
@@ -812,6 +872,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.85, 0.22, 0.18],
                 metallic: 0.0,
                 roughness: 0.55,
+                ior: 1.43,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.0,
             },
         });
 
@@ -847,6 +912,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.08, 0.08, 0.09],
                 metallic: 0.0,
                 roughness: 0.60,
+                ior: 1.52,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.0,
             },
         });
     }
@@ -887,6 +957,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.62, 0.62, 0.60],
                 metallic: 0.0,
                 roughness: 0.85,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.0,
             },
         });
 
@@ -935,6 +1010,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.42, 0.44, 0.46],
                 metallic: 0.88,
                 roughness: 0.42,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.25,
             },
         });
 
@@ -986,6 +1066,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.76, 0.60, 0.40],
                 metallic: 0.0,
                 roughness: 0.72,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.0,
             },
         });
 
@@ -1037,6 +1122,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.80, 0.67, 0.48],
                 metallic: 0.0,
                 roughness: 0.68,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.0,
             },
         });
 
@@ -1074,6 +1164,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.75, 0.88, 0.90],
                 metallic: 0.1,
                 roughness: 0.05,
+                ior: 1.52,
+                transmission: 0.85,
+                clearcoat: 0.2,
+                clearcoat_roughness: 0.05,
+                anisotropy: 0.0,
             },
         });
 
@@ -1108,6 +1203,11 @@ impl MaterialRegistry {
                 base_color_rgb: [0.78, 0.72, 0.45],
                 metallic: 0.0,
                 roughness: 0.95,
+                ior: 1.5,
+                transmission: 0.0,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.1,
+                anisotropy: 0.0,
             },
         });
     }
